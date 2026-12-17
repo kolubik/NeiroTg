@@ -41,7 +41,10 @@ android {
 
     androidResources {
         noCompress += "pack"
-        localeFilters += ["zz"]
+        // The languages this project has strings for. Telegram's own strings come from its
+        // server language packs, but NeiroTg's additions (AyuGram, archive, camera) exist only
+        // here: filtering every locale out, as upstream does, left them in English for everyone.
+        localeFilters += ["ar", "de", "es", "it", "ko", "nl", "pt-rBR", "ru", "uk"]
     }
 
     signingConfigs {

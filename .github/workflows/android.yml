@@ -9,6 +9,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      variant:
+        description: "debug: tried on phones; release: smaller and faster, built with R8, less tested"
+        type: choice
+        options: [debug, release]
+        default: debug
       publish:
         description: Publish the APK as a GitHub release
         type: boolean
@@ -52,7 +57,10 @@ jobs:
         env:
           TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
           TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
-        run: ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon
+          VARIANT: ${{ inputs.variant || 'debug' }}
+        run: |
+          task="assembleAfat$(printf '%s' "$VARIANT" | sed 's/./\U&/')"
+          ./gradlew ":TMessagesProj_App:$task" --no-daemon
 
       - name: Sign
         env:
@@ -60,7 +68,8 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: scripts/sign-apk.sh
+          VARIANT: ${{ inputs.variant || 'debug' }}
+        run: scripts/sign-apk.sh "TMessagesProj_App/build/outputs/apk/afat/$VARIANT/app.apk"
 
       - uses: actions/upload-artifact@v4
         with:

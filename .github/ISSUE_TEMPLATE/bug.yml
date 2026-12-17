@@ -1,0 +1,42 @@
+name: Ошибка / Bug
+description: Что-то работает не так или приложение падает
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо, что сообщаете! Не вставляйте сюда номера телефонов, переписку, ключи API и другие личные данные.
+        Thanks for reporting! Do not paste phone numbers, chats, API keys or other personal data here.
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось / What happened
+      description: Что вы делали, что ожидали и что получилось.
+      placeholder: "1. Открыл архив\n2. Нажал на кружок\n3. Приложение закрылось"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версия и сборка / Version and build
+      description: Настройки → AyuGram → О NeiroTg (например, «13.4.6, сборка 57»).
+      placeholder: "13.4.6, build 57"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Телефон и Android / Phone and Android
+      placeholder: "Samsung Galaxy A55, Android 15"
+    validations:
+      required: true
+  - type: textarea
+    id: crash
+    attributes:
+      label: Отчёт о сбое / Crash report
+      description: "Если приложение упало: Настройки → AyuGram → О NeiroTg → Журнал ошибок → отчёт → «Копировать». В отчёте только версии, модель телефона и трасса стека."
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Скриншоты и прочее / Screenshots and anything else

@@ -378,6 +378,22 @@ public final class AyuStore extends SQLiteOpenHelper {
         return removed;
     }
 
+    /** Earlier versions whose text matches, newest first: the edited half of the global search. */
+    public synchronized List<EditedMessage> searchEdited(long userId, String query, int limit) {
+        final List<EditedMessage> out = new ArrayList<>();
+        if (query == null || query.trim().isEmpty()) {
+            return out;
+        }
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT * FROM " + EDITED +
+                " WHERE userId = ? AND text LIKE ? ESCAPE '\\' ORDER BY entityCreateDate DESC, fakeId DESC LIMIT ?",
+                args(userId, "%" + escapeLike(query.trim()) + "%", limit))) {
+            while (c.moveToNext()) {
+                out.add(read(c, new EditedMessage()));
+            }
+        }
+        return out;
+    }
+
     // ----------------------------------------------------------- backup
 
     /**

@@ -152,8 +152,19 @@ public class AyuSavedActivity extends BaseFragment {
     private AyuArchiveLayout.Filter filter = AyuArchiveLayout.Filter.ALL;
 
     private final List<AyuStore.SavedDialog> dialogs = new ArrayList<>();
-    /** Root search results, newest first. */
-    private final List<DeletedMessageFull> messages = new ArrayList<>();
+    /** A root search result: a deleted message, or an earlier version of an edited one. */
+    private static final class Hit {
+        final AyuMessageBase message;
+        final boolean edited;
+
+        Hit(AyuMessageBase message, boolean edited) {
+            this.message = message;
+            this.edited = edited;
+        }
+    }
+
+    /** Root search results across all chats, deleted and edited, newest first. */
+    private final List<Hit> messages = new ArrayList<>();
 
     /** One chat: every loaded item, oldest first, before the side filter. */
     private final List<Item> loadedItems = new ArrayList<>();
@@ -373,12 +384,21 @@ public class AyuSavedActivity extends BaseFragment {
         final long userId = UserConfig.getInstance(currentAccount).getClientUserId();
         Utilities.globalQueue.postRunnable(() -> {
             final List<AyuStore.SavedDialog> loadedDialogs = new ArrayList<>();
-            final List<DeletedMessageFull> loadedMessages = new ArrayList<>();
+            final List<Hit> loadedMessages = new ArrayList<>();
             try {
                 if (TextUtils.isEmpty(currentQuery)) {
                     loadedDialogs.addAll(AyuStore.get().getSavedDialogs(userId));
                 } else {
-                    loadedMessages.addAll(AyuStore.get().getSaved(userId, 0, currentQuery, 300, 0));
+                    for (DeletedMessageFull full : AyuStore.get().getSaved(userId, 0, currentQuery, 300, 0)) {
+                        if (full.message != null) {
+                            loadedMessages.add(new Hit(full.message, false));
+                        }
+                    }
+                    for (EditedMessage version : AyuStore.get().searchEdited(userId, currentQuery, 300)) {
+                        loadedMessages.add(new Hit(version, true));
+                    }
+                    Collections.sort(loadedMessages, (a, b) -> Integer.compare(
+                            b.message.entityCreateDate, a.message.entityCreateDate));
                 }
             } catch (Exception e) {
                 FileLog.e("AyuGram: reading the saved list", e);
@@ -650,9 +670,13 @@ public class AyuSavedActivity extends BaseFragment {
             }
             return;
         }
-        if (position >= 0 && position < messages.size() && messages.get(position).message != null) {
-            final DeletedMessage m = messages.get(position).message;
-            openInChat(m.dialogId, m.messageId);
+        if (position >= 0 && position < messages.size()) {
+            final Hit hit = messages.get(position);
+            if (hit.edited) {
+                presentFragment(editHistory(hit.message.dialogId, hit.message.messageId));
+            } else {
+                openInChat(hit.message.dialogId, hit.message.messageId);
+            }
         }
     }
 
@@ -673,8 +697,8 @@ public class AyuSavedActivity extends BaseFragment {
     private boolean onItemLongClick(int position) {
         if (isChatMode()) {
             final Item item = itemAt(position);
-            if (item != null && item.kind == KIND_DELETED) {
-                askToForgetMessage((DeletedMessage) item.message);
+            if (item != null) {
+                showMessageActions(item.message, item.kind == KIND_DELETED);
                 return true;
             }
             return false;
@@ -683,11 +707,51 @@ public class AyuSavedActivity extends BaseFragment {
             askToForget(dialogs.get(position).dialogId);
             return true;
         }
-        if (position >= 0 && position < messages.size() && messages.get(position).message != null) {
-            askToForgetMessage(messages.get(position).message);
+        if (position >= 0 && position < messages.size()) {
+            final Hit hit = messages.get(position);
+            showMessageActions(hit.message, !hit.edited);
             return true;
         }
         return false;
+    }
+
+    /**
+     * What can be done with a kept message: copy its text, send it on with any app (NeiroTg
+     * itself included, to forward it to a chat), or forget it.
+     */
+    private void showMessageActions(AyuMessageBase m, boolean deleted) {
+        if (getParentActivity() == null || m == null) {
+            return;
+        }
+        final File file = TextUtils.isEmpty(m.mediaPath) ? null : new File(m.mediaPath);
+        final boolean hasFile = file != null && file.isFile();
+        final boolean hasText = !TextUtils.isEmpty(m.text);
+        final List<CharSequence> labels = new ArrayList<>();
+        final List<Runnable> actions = new ArrayList<>();
+        if (hasText) {
+            labels.add(LocaleController.getString(R.string.Copy));
+            actions.add(() -> {
+                AndroidUtilities.addToClipboard(m.text);
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.copy,
+                        LocaleController.getString(R.string.TextCopied)).show();
+            });
+        }
+        if (hasText || hasFile) {
+            labels.add(LocaleController.getString(R.string.AyuShareMessage));
+            actions.add(() -> com.radolyn.ayugram.utils.AyuFiles.shareMessage(getParentActivity(),
+                    m.text, hasFile ? file : null, m.mimeType,
+                    AyuMessageUtils.mediaKind(m) == AyuMessageUtils.MEDIA_PHOTO));
+        }
+        if (deleted && m instanceof DeletedMessage) {
+            labels.add(LocaleController.getString(R.string.AyuForgetMessage));
+            actions.add(() -> askToForgetMessage((DeletedMessage) m));
+        }
+        if (actions.isEmpty()) {
+            return;
+        }
+        new AlertDialog.Builder(getParentActivity())
+                .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> actions.get(which).run())
+                .show();
     }
 
     /**
@@ -1422,15 +1486,16 @@ public class AyuSavedActivity extends BaseFragment {
             invalidate();
         }
 
-        /** A search hit across chats: the chat, then who wrote it and what. */
-        void bindMessage(DeletedMessageFull full, boolean divider) {
+        /** A search hit across chats: the chat, then who wrote it and what, and if it was edited. */
+        void bindMessage(Hit hit, boolean divider) {
             this.divider = divider;
-            final DeletedMessage m = full.message;
+            final AyuMessageBase m = hit.message;
             final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
             final boolean out = AyuArchiveLayout.isOutgoing(m.flags, m.fromId, selfId);
             title.setText(chatTitle(m.dialogId));
             final String body = TextUtils.isEmpty(m.text) ? mediaName(m) : m.text;
-            subtitle.setText(authorName(m, out) + ": " + (body == null ? "—" : body));
+            subtitle.setText((hit.edited ? LocaleController.getString(R.string.AyuEarlierVersion) + " · " : "")
+                    + authorName(m, out) + ": " + (body == null ? "—" : body));
             date.setText(LocaleController.formatDateAudio(messageDate(m), true));
             setAvatar(m.dialogId);
             bindPreview(m.mediaPath, m.documentType);

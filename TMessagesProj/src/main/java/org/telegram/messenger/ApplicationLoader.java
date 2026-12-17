@@ -305,6 +305,10 @@ public class ApplicationLoader extends Application {
             return;
         }
 
+        // NeiroTg: crash reports stay on the phone, for the user to read and attach to an issue.
+        com.radolyn.ayugram.utils.AyuCrashLog.install(applicationContext,
+                "NeiroTg " + BuildVars.BUILD_VERSION_STRING + " (build " + BuildConfig.NEIRO_BUILD + ")");
+
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
 
@@ -381,6 +385,7 @@ public class ApplicationLoader extends Application {
         ProxyRotationController.init();
         // AyuGram: fetch incoming media early, so a message deleted later still has its file.
         com.radolyn.ayugram.messages.AyuMediaPreloader.start();
+        com.radolyn.ayugram.utils.AyuUpdates.checkLaterIfDue();
 
         //if (BuildConfig.DEBUG_PRIVATE_VERSION) {
         //    Choreographer60FpsContent.getInstance().addFrameCallback(debugEverySecondChecks, 1);

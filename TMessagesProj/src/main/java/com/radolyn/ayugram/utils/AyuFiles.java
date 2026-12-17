@@ -71,6 +71,31 @@ public final class AyuFiles {
         return total;
     }
 
+    /**
+     * Sends a kept message on through the system share sheet: its text, its file, or both.
+     * NeiroTg itself is in that sheet, so this is also how a kept message is forwarded to a chat.
+     */
+    public static void shareMessage(Activity activity, String text, File file, String mime, boolean photo) {
+        try {
+            final Intent send = new Intent(Intent.ACTION_SEND);
+            if (file != null) {
+                final Uri uri = FileProvider.getUriForFile(activity,
+                        ApplicationLoader.getApplicationId() + ".provider", file);
+                send.setType(mime != null && !mime.isEmpty() ? mime : photo ? "image/jpeg" : "application/octet-stream");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else {
+                send.setType("text/plain");
+            }
+            if (text != null && !text.isEmpty()) {
+                send.putExtra(Intent.EXTRA_TEXT, text);
+            }
+            activity.startActivity(Intent.createChooser(send, null));
+        } catch (Exception e) {
+            FileLog.e("AyuGram: share message", e);
+        }
+    }
+
     /** Offers a file to other apps: messengers, mail, the file manager, the drive. */
     public static void share(Activity activity, File file, String mime, String title) {
         try {

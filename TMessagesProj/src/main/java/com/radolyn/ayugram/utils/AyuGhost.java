@@ -40,7 +40,23 @@ public final class AyuGhost {
             return false;
         }
 
+        // Stories: their own switch, so stories can be watched unseen while messages are read.
+        if (!AyuConfig.sendStoryViews) {
+            if (object instanceof TL_stories.TL_stories_incrementStoryViews) {
+                reply(new TLRPC.TL_boolTrue(), onComplete, onCompleteTimestamp);
+                return true;
+            }
+            // Marking stories seen returns a vector of ids nobody reads back: hold it back silently.
+            if (object instanceof TL_stories.TL_stories_readStories) {
+                return true;
+            }
+        }
+
         if (AyuConfig.sendReadPackets) {
+            return false;
+        }
+        // A read the app sends on purpose, after the account replied in that chat.
+        if (consumeReadPermit(object)) {
             return false;
         }
 
@@ -55,16 +71,72 @@ public final class AyuGhost {
         }
         // These return Bool.
         if (object instanceof TLRPC.TL_channels_readHistory || object instanceof TLRPC.TL_channels_readMessageContents
-                || object instanceof TLRPC.TL_messages_readDiscussion || object instanceof TLRPC.TL_messages_readEncryptedHistory
-                || object instanceof TL_stories.TL_stories_incrementStoryViews) {
+                || object instanceof TLRPC.TL_messages_readDiscussion || object instanceof TLRPC.TL_messages_readEncryptedHistory) {
             reply(new TLRPC.TL_boolTrue(), onComplete, onCompleteTimestamp);
             return true;
         }
-        // Marking stories seen returns a vector of ids nobody reads back: hold it back silently.
-        if (object instanceof TL_stories.TL_stories_readStories) {
-            return true;
-        }
         return false;
+    }
+
+    // ------------------------------------------------------------ read after reply
+
+    /** Read requests the app built itself, let through once each. */
+    private static final java.util.Set<TLObject> readPermits =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    private static boolean consumeReadPermit(TLObject object) {
+        synchronized (readPermits) {
+            return readPermits.remove(object);
+        }
+    }
+
+    /**
+     * The account sent a message: in ghost mode, with "read after reply" on, the chat is marked
+     * read on the server up to what is already read on this phone. Answering a message while
+     * it shows as unread would give ghost mode away anyway.
+     */
+    public static void onOwnMessageSent(int account, long dialogId) {
+        AyuConfig.load();
+        if (AyuConfig.sendReadPackets || !AyuConfig.readAfterReply || dialogId == 0
+                || org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId)) {
+            return;
+        }
+        org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> sendRead(account, dialogId));
+    }
+
+    private static void sendRead(int account, long dialogId) {
+        try {
+            final org.telegram.messenger.MessagesController controller =
+                    org.telegram.messenger.MessagesController.getInstance(account);
+            // Already read here, held back from the server by ghost mode.
+            final Integer readMax = controller.dialogs_read_inbox_max.get(dialogId);
+            if (readMax == null || readMax <= 0) {
+                return;
+            }
+            final TLObject request;
+            final TLRPC.Chat chat = dialogId < 0 ? controller.getChat(-dialogId) : null;
+            if (chat != null && org.telegram.messenger.ChatObject.isChannel(chat)) {
+                final TLRPC.TL_channels_readHistory read = new TLRPC.TL_channels_readHistory();
+                read.channel = controller.getInputChannel(-dialogId);
+                read.max_id = readMax;
+                request = read;
+            } else {
+                final TLRPC.TL_messages_readHistory read = new TLRPC.TL_messages_readHistory();
+                read.peer = controller.getInputPeer(dialogId);
+                read.max_id = readMax;
+                request = read;
+            }
+            synchronized (readPermits) {
+                readPermits.add(request);
+            }
+            org.telegram.tgnet.ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
+                if (error != null) {
+                    FileLog.e("AyuGram: read after reply: " + error.text);
+                }
+            });
+        } catch (Exception e) {
+            FileLog.e("AyuGram: read after reply", e);
+        }
     }
 
     /**

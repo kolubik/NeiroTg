@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NeiroTg notification icon: the launcher bubble as a white silhouette. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="52"
+    android:viewportHeight="52">
+    <group android:translateX="-28" android:translateY="-29">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M45,31H63A14,14 0,0 1,77 45V55A14,14 0,0 1,63 69H48L37.6,78.2C36.9,78.8 35.8,78.3 35.9,77.4L36.6,66.3A14,14 0,0 1,31 55V45A14,14 0,0 1,45 31Z M45,51m-4.4,0a4.4,4.4 0,1 0,8.8 0a4.4,4.4 0,1 0,-8.8 0ZM61,41.5m-4.4,0a4.4,4.4 0,1 0,8.8 0a4.4,4.4 0,1 0,-8.8 0ZM63,58.5m-4.4,0a4.4,4.4 0,1 0,8.8 0a4.4,4.4 0,1 0,-8.8 0Z" />
+    </group>
+</vector>

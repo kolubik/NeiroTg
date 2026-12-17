@@ -90,7 +90,9 @@ public class AyuSettingsActivity extends BaseFragment {
         });
         ghostDetail(context, content, R.string.AyuSendRead, "sendReadPackets", AyuConfig.sendReadPackets, true);
         ghostDetail(context, content, R.string.AyuSendOnline, "sendOnlinePackets", AyuConfig.sendOnlinePackets, true);
-        ghostDetail(context, content, R.string.AyuSendTyping, "sendUploadProgress", AyuConfig.sendUploadProgress, false);
+        ghostDetail(context, content, R.string.AyuSendTyping, "sendUploadProgress", AyuConfig.sendUploadProgress, true);
+        ghostDetail(context, content, R.string.AyuSendStoryViews, "sendStoryViews", AyuConfig.sendStoryViews, true);
+        toggle(context, content, R.string.AyuReadAfterReply, "readAfterReply", AyuConfig.readAfterReply, false);
         info(context, content, R.string.AyuGhostInfo);
 
         header(context, content, R.string.AyuSavingHeader);
@@ -187,6 +189,9 @@ public class AyuSettingsActivity extends BaseFragment {
         content.addView(clearCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         info(context, content, R.string.AyuStorageInfo);
 
+        header(context, content, R.string.NeiroAboutHeader);
+        aboutSection(context, content);
+
         final ScrollView scroll = new ScrollView(context);
         scroll.addView(content, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0));
         final FrameLayout root = new FrameLayout(context);
@@ -197,6 +202,134 @@ public class AyuSettingsActivity extends BaseFragment {
     }
 
     private org.telegram.ui.Cells.TextSettingsCell excludedCell;
+    private org.telegram.ui.Cells.TextSettingsCell crashCell;
+
+    /** Updates from GitHub releases, the crash reports kept on the phone, reporting a problem. */
+    private void aboutSection(Context context, LinearLayout parent) {
+        final boolean updates = com.radolyn.ayugram.utils.AyuUpdates.available();
+        if (updates) {
+            final TextCheckCell auto = check(context, parent, LocaleController.getString(R.string.NeiroUpdateAuto),
+                    com.radolyn.ayugram.utils.AyuUpdates.autoEnabled(), true);
+            auto.setOnClickListener(v -> {
+                final boolean on = !com.radolyn.ayugram.utils.AyuUpdates.autoEnabled();
+                com.radolyn.ayugram.utils.AyuUpdates.setAutoEnabled(on);
+                auto.setChecked(on);
+            });
+            final org.telegram.ui.Cells.TextSettingsCell now = new org.telegram.ui.Cells.TextSettingsCell(context);
+            now.setBackground(Theme.getSelectorDrawable(true));
+            now.setTextAndValue(LocaleController.getString(R.string.NeiroUpdateCheck),
+                    LocaleController.formatString(R.string.NeiroBuild, org.telegram.messenger.BuildConfig.NEIRO_BUILD), true);
+            now.setOnClickListener(v -> checkForUpdate());
+            parent.addView(now, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+
+        crashCell = new org.telegram.ui.Cells.TextSettingsCell(context);
+        crashCell.setBackground(Theme.getSelectorDrawable(true));
+        updateCrashCell();
+        crashCell.setOnClickListener(v -> showCrashReports());
+        parent.addView(crashCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        if (updates) {
+            final org.telegram.ui.Cells.TextSettingsCell report = new org.telegram.ui.Cells.TextSettingsCell(context);
+            report.setBackground(Theme.getSelectorDrawable(true));
+            report.setText(LocaleController.getString(R.string.NeiroReportProblem), false);
+            report.setOnClickListener(v -> org.telegram.messenger.browser.Browser.openUrl(getParentActivity(),
+                    "https://github.com/" + com.radolyn.ayugram.utils.AyuUpdates.repository() + "/issues/new/choose"));
+            parent.addView(report, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+        info(context, parent, updates ? R.string.NeiroAboutInfo : R.string.NeiroAboutInfoLocal);
+    }
+
+    private void checkForUpdate() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final org.telegram.ui.ActionBar.AlertDialog progress = new org.telegram.ui.ActionBar.AlertDialog(
+                getParentActivity(), org.telegram.ui.ActionBar.AlertDialog.ALERT_TYPE_SPINNER);
+        progress.setCanCancel(true);
+        progress.show();
+        com.radolyn.ayugram.utils.AyuUpdates.checkNow((release, error) -> {
+            try {
+                progress.dismiss();
+            } catch (Exception ignore) {
+            }
+            if (getParentActivity() == null || isFinishing()) {
+                return;
+            }
+            if (error != null) {
+                org.telegram.ui.Components.BulletinFactory.of(this).createErrorBulletin(
+                        LocaleController.formatString(R.string.NeiroUpdateFailed, error)).show();
+            } else if (release == null) {
+                org.telegram.ui.Components.BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
+                        LocaleController.getString(R.string.NeiroUpdateLatest)).show();
+            } else {
+                new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                        .setTitle(LocaleController.getString(R.string.NeiroUpdateTitle))
+                        .setMessage(LocaleController.formatString(R.string.NeiroUpdateText, release.title))
+                        .setPositiveButton(LocaleController.getString(R.string.NeiroUpdateDownload),
+                                (d, w) -> com.radolyn.ayugram.utils.AyuUpdates.open(getParentActivity(), release))
+                        .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                        .show();
+            }
+        });
+    }
+
+    private void updateCrashCell() {
+        if (crashCell != null && getParentActivity() != null) {
+            crashCell.setTextAndValue(LocaleController.getString(R.string.NeiroCrashReports),
+                    String.valueOf(com.radolyn.ayugram.utils.AyuCrashLog.reports(getParentActivity()).size()), true);
+        }
+    }
+
+    /** The kept crash reports, newest first; one opens to be copied or sent with an issue. */
+    private void showCrashReports() {
+        final android.app.Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        final java.util.List<java.io.File> files = com.radolyn.ayugram.utils.AyuCrashLog.reports(activity);
+        if (files.isEmpty()) {
+            org.telegram.ui.Components.BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
+                    LocaleController.getString(R.string.NeiroCrashNone)).show();
+            return;
+        }
+        final CharSequence[] items = new CharSequence[files.size()];
+        for (int i = 0; i < files.size(); i++) {
+            final java.io.File file = files.get(i);
+            items[i] = LocaleController.formatDateAudio(
+                    com.radolyn.ayugram.utils.AyuCrashReport.timeOf(file.getName()) / 1000L, true)
+                    + "\n" + com.radolyn.ayugram.utils.AyuCrashReport.headline(com.radolyn.ayugram.utils.AyuCrashLog.read(file));
+        }
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(activity)
+                .setTitle(LocaleController.getString(R.string.NeiroCrashReports))
+                .setItems(items, (dialog, which) -> showCrashReport(files.get(which)))
+                .setPositiveButton(LocaleController.getString(R.string.Close), null)
+                .setNegativeButton(LocaleController.getString(R.string.NeiroCrashClear), (d, w) -> {
+                    com.radolyn.ayugram.utils.AyuCrashLog.clear(activity);
+                    updateCrashCell();
+                })
+                .show();
+    }
+
+    private void showCrashReport(java.io.File file) {
+        final android.app.Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        final String text = com.radolyn.ayugram.utils.AyuCrashLog.read(file);
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(activity)
+                .setTitle(LocaleController.getString(R.string.NeiroCrashReport))
+                .setMessage(text)
+                .setPositiveButton(LocaleController.getString(R.string.Copy), (d, w) -> {
+                    org.telegram.messenger.AndroidUtilities.addToClipboard(text);
+                    org.telegram.ui.Components.BulletinFactory.of(this).createSimpleBulletin(R.raw.copy,
+                            LocaleController.getString(R.string.NeiroCrashCopied)).show();
+                })
+                .setNeutralButton(LocaleController.getString(R.string.ShareFile), (d, w) ->
+                        com.radolyn.ayugram.utils.AyuFiles.shareMessage(activity, text, null, null, false))
+                .setNegativeButton(LocaleController.getString(R.string.Close), null)
+                .show();
+    }
 
     /** Lock, keeping period, excluded chats, backup and restore. */
     private void archiveSection(Context context, LinearLayout parent) {

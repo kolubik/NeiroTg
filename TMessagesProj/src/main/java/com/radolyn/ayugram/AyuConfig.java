@@ -64,6 +64,10 @@ public final class AyuConfig {
     public static volatile boolean sendReadPackets;
     public static volatile boolean sendOnlinePackets;
     public static volatile boolean sendUploadProgress;
+    /** Tell story authors they were viewed. Off makes stories anonymous, with or without ghost mode. */
+    public static volatile boolean sendStoryViews;
+    /** In ghost mode, mark a chat read on the server once the account replies in it. */
+    public static volatile boolean readAfterReply;
 
     private static boolean loaded;
 
@@ -107,6 +111,9 @@ public final class AyuConfig {
         sendReadPackets = p.getBoolean("sendReadPackets", true);
         sendOnlinePackets = p.getBoolean("sendOnlinePackets", true);
         sendUploadProgress = p.getBoolean("sendUploadProgress", true);
+        // Stories used to follow read receipts: keep that for whoever had ghost mode on.
+        sendStoryViews = p.contains("sendStoryViews") ? p.getBoolean("sendStoryViews", true) : sendReadPackets;
+        readAfterReply = p.getBoolean("readAfterReply", true);
         loaded = true;
     }
 
@@ -137,6 +144,8 @@ public final class AyuConfig {
             case "sendReadPackets": sendReadPackets = value; break;
             case "sendOnlinePackets": sendOnlinePackets = value; break;
             case "sendUploadProgress": sendUploadProgress = value; break;
+            case "sendStoryViews": sendStoryViews = value; break;
+            case "readAfterReply": readAfterReply = value; break;
             default: throw new IllegalArgumentException(key);
         }
     }
@@ -168,6 +177,8 @@ public final class AyuConfig {
             case "sendReadPackets": return sendReadPackets;
             case "sendOnlinePackets": return sendOnlinePackets;
             case "sendUploadProgress": return sendUploadProgress;
+            case "sendStoryViews": return sendStoryViews;
+            case "readAfterReply": return readAfterReply;
             default: throw new IllegalArgumentException(key);
         }
     }
@@ -309,6 +320,7 @@ public final class AyuConfig {
         set("sendReadPackets", !on);
         set("sendOnlinePackets", !on);
         set("sendUploadProgress", !on);
+        set("sendStoryViews", !on);
     }
 
     public static boolean saveDeletedMessageFor(int accountId, long dialogId) {

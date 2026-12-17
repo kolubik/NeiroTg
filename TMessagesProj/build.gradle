@@ -173,6 +173,15 @@ android {
         buildConfigField "int", "AYU_APP_ID", (telegramAppId ==~ /[0-9]+/ ? telegramAppId : "0")
         buildConfigField "String", "AYU_APP_HASH", "\"" + (telegramAppHash ==~ /[0-9a-fA-F]*/ ? telegramAppHash : "") + "\""
 
+        // Updates: a build made by GitHub Actions knows the repository it came from (owner/name)
+        // and its run number, and checks that repository's releases for a newer run. A local
+        // build has neither and offers no update check. Nothing about the repository is written
+        // in the code.
+        def updateRepo = (System.getenv("GITHUB_REPOSITORY") ?: "").trim()
+        def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").trim()
+        buildConfigField "String", "NEIRO_UPDATE_REPO", "\"" + (updateRepo ==~ /[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+/ ? updateRepo : "") + "\""
+        buildConfigField "int", "NEIRO_BUILD", (buildNumber ==~ /[0-9]+/ ? buildNumber : "0")
+
         externalNativeBuild {
             cmake {
                 version '3.22.1'

@@ -1,0 +1,20 @@
+name: Предложение / Feature request
+description: Идея, как сделать NeiroTg лучше
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу это решает / What problem it solves
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Как это могло бы работать / How it could work
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Примеры и прочее / Examples and anything else

@@ -1299,6 +1299,7 @@ public class ChatActivity extends BaseFragment implements
 
     public final static int OPTION_VIEW_STATISTICS = 115;
     public final static int OPTION_AYU_EDIT_HISTORY = 1337;
+    public final static int OPTION_AYU_AI_TRANSLATE = 1338;
     public final static int OPTION_WELCOME_REVERT = 116;
     public final static int OPTION_SEND_MONEY = 117;
     public final static int OPTION_STOP_LIVE_LOCATION = 118;
@@ -1733,6 +1734,8 @@ public class ChatActivity extends BaseFragment implements
 
     private final static int chat_menu_topic_create = 73;
     private final static int chat_menu_topics_panel = 75;
+    /** NeiroTg: an AI summary of the latest messages, through the user's own provider. */
+    private final static int ayu_ai_summary = 1339;
 
     private final static int id_chat_compose_panel = 1000;
 
@@ -4083,6 +4086,8 @@ public class ChatActivity extends BaseFragment implements
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/help", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
                 } else if (id == bot_settings) {
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/settings", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
+                } else if (id == ayu_ai_summary) {
+                    org.telegram.ai.AiChatActions.summarize(ChatActivity.this, messages);
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
@@ -4492,6 +4497,9 @@ public class ChatActivity extends BaseFragment implements
 
             if (searchItem != null) {
                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
+            }
+            if (org.telegram.ai.AiChatActions.available()) {
+                headerItem.lazilyAddSubItem(ayu_ai_summary, R.drawable.msg_list, LocaleController.getString(R.string.AiChatSummary));
             }
             if (ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
                 RLottieDrawable drawable = new RLottieDrawable(R.raw.boosts, dp(24), dp(24));
@@ -32728,6 +32736,13 @@ public class ChatActivity extends BaseFragment implements
                     options.add(OPTION_AYU_EDIT_HISTORY);
                     icons.add(R.drawable.msg_recent);
                 }
+                // NeiroTg: translate the message with the user's own AI provider.
+                if (message.messageOwner != null && !android.text.TextUtils.isEmpty(message.messageOwner.message)
+                        && org.telegram.ai.AiChatActions.available()) {
+                    items.add(getString(R.string.AiChatTranslate));
+                    options.add(OPTION_AYU_AI_TRANSLATE);
+                    icons.add(R.drawable.msg_translate);
+                }
             }
 
             if (selectedObject != null && selectedObject.isHiddenSensitive() && !selectedObject.isMediaSpoilersRevealed) {
@@ -35164,6 +35179,10 @@ public class ChatActivity extends BaseFragment implements
                 DialogsActivity fragment = new DialogsActivity(args);
                 fragment.setDelegate(this);
                 presentFragment(fragment);
+                break;
+            }
+            case OPTION_AYU_AI_TRANSLATE: {
+                org.telegram.ai.AiChatActions.translate(this, selectedObject);
                 break;
             }
             case OPTION_AYU_EDIT_HISTORY: {
