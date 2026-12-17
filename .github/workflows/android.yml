@@ -53,10 +53,10 @@ jobs:
       - name: Unit tests
         run: ./gradlew :TMessagesProj:testDebugUnitTest --no-daemon
 
+      # No Telegram API keys here, on purpose: an APK built in Actions can be downloaded by anyone,
+      # so it carries nobody's keys and asks each user for their own on first launch.
       - name: Build
         env:
-          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
-          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
           VARIANT: ${{ inputs.variant || 'debug' }}
         run: |
           task="assembleAfat$(printf '%s' "$VARIANT" | sed 's/./\U&/')"

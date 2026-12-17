@@ -577,6 +577,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             } else {
                 MainTabsActivity mainTabsActivity = new MainTabsActivity();
                 actionBarLayout.addFragmentToStack(mainTabsActivity);
+                // NeiroTg: logged in, but this build has no API keys and none were entered (a
+                // public build installed over one with keys): ask before anything else.
+                if (!com.radolyn.ayugram.utils.NeiroApiKeys.ready()) {
+                    actionBarLayout.addFragmentToStack(new com.radolyn.ayugram.ui.NeiroApiKeysActivity(true));
+                }
             }
 
             try {
@@ -1121,6 +1126,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private BaseFragment getClientNotActivatedFragment() {
+        // NeiroTg: a public build has no API keys; the user enters their own before logging in.
+        if (!com.radolyn.ayugram.utils.NeiroApiKeys.ready()) {
+            return new com.radolyn.ayugram.ui.NeiroApiKeysActivity(true);
+        }
         if (LoginActivity.loadCurrentState(false, currentAccount).getInt("currentViewNum", 0) != 0) {
             return new LoginActivity();
         }

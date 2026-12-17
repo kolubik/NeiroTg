@@ -184,8 +184,10 @@ telegramApp {
 
 apply plugin: 'com.google.gms.google-services'
 
-// An APK built without your own Telegram API keys cannot log in, so building one stops here
-// with the reason instead. Unit tests in TMessagesProj do not need the keys.
+// Telegram API keys: a build may carry them (APP_ID / APP_HASH in local.properties, or the
+// TELEGRAM_APP_ID / TELEGRAM_APP_HASH environment variables) or not. Without them the app asks
+// each user for their own on first launch, which is how public builds are made: they carry
+// nobody's keys. Keys that are set but malformed stop the build, since they could never work.
 gradle.taskGraph.whenReady { graph ->
     def buildsApk = graph.allTasks.any {
         it.project == project && (it.name.startsWith("assemble") || it.name.startsWith("bundle") || it.name.startsWith("install"))
@@ -200,9 +202,13 @@ gradle.taskGraph.whenReady { graph ->
     }
     def id = (props.getProperty("APP_ID") ?: System.getenv("TELEGRAM_APP_ID") ?: "").trim()
     def hash = (props.getProperty("APP_HASH") ?: System.getenv("TELEGRAM_APP_HASH") ?: "").trim()
+    if (id.isEmpty() && hash.isEmpty()) {
+        logger.lifecycle("NeiroTg: building without Telegram API keys; the app will ask each user for theirs.")
+        return
+    }
     if (!(id ==~ /[1-9][0-9]*/) || !(hash ==~ /[0-9a-fA-F]{32}/)) {
-        throw new GradleException("Telegram API keys are missing. Get api_id and api_hash at " +
-                "https://my.telegram.org and put APP_ID=... and APP_HASH=... in local.properties, " +
-                "or set TELEGRAM_APP_ID and TELEGRAM_APP_HASH. See README.md.")
+        throw new GradleException("Telegram API keys look wrong: APP_ID must be a number and APP_HASH " +
+                "32 hex characters (https://my.telegram.org). Leave both unset for a build that asks " +
+                "each user for their own. See README.md.")
     }
 }

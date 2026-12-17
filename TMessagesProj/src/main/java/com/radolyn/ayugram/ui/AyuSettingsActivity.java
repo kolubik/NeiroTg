@@ -223,6 +223,14 @@ public class AyuSettingsActivity extends BaseFragment {
             parent.addView(now, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
 
+        final org.telegram.ui.Cells.TextSettingsCell keys = new org.telegram.ui.Cells.TextSettingsCell(context);
+        keys.setBackground(Theme.getSelectorDrawable(true));
+        keys.setTextAndValue(LocaleController.getString(R.string.NeiroKeysTitle),
+                LocaleController.getString(com.radolyn.ayugram.utils.NeiroApiKeys.hasOwn()
+                        ? R.string.NeiroKeysOwn : R.string.NeiroKeysBuiltIn), true);
+        keys.setOnClickListener(v -> presentFragment(new NeiroApiKeysActivity(false)));
+        parent.addView(keys, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
         crashCell = new org.telegram.ui.Cells.TextSettingsCell(context);
         crashCell.setBackground(Theme.getSelectorDrawable(true));
         updateCrashCell();

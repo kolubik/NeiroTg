@@ -65,7 +65,7 @@
 ### Приватность
 - Аналитика и отправка отчётов о сбоях в Firebase выключены.
 - Всё, что сохраняет NeiroTg, хранится только на вашем телефоне.
-- В репозитории нет ничьих ключей: каждый собирает клиент со своими.
+- **Ни в репозитории, ни в опубликованных APK нет ничьих ключей Telegram API.** Каждый пользователь вводит свои при первом запуске, и они остаются на его телефоне.
 
 ---
 
@@ -81,6 +81,16 @@
 
 1. Скачайте APK из раздела **Releases** этого репозитория.
 2. Откройте файл на телефоне и разрешите установку из этого источника.
+3. **При первом запуске введите свои ключи Telegram API.** Их выдают бесплатно, это занимает минуту:
+   1. откройте https://my.telegram.org и войдите по номеру телефона (код придёт в Telegram);
+   2. выберите **API development tools**;
+   3. создайте приложение: любые название и короткое имя, платформа Android;
+   4. скопируйте **api_id** и **api_hash** в NeiroTg.
+
+   Ключи хранятся только на вашем телефоне. Сменить их можно в **Настройки → AyuGram → О NeiroTg → Ключи Telegram API**.
+4. Войдите в свой аккаунт, как в обычном Telegram.
+
+Telegram требует, чтобы каждый сторонний клиент работал со своими ключами. Поэтому NeiroTg ничьих ключей не раздаёт, и пользователи одного APK не зависят друг от друга.
 
 NeiroTg ставится рядом с официальным Telegram и ему не мешает: у него своё имя пакета `com.neirotg.messenger`.
 
@@ -90,21 +100,19 @@ NeiroTg ставится рядом с официальным Telegram и ему
 
 ## Сборка
 
-### Ключи Telegram API: обязательно
+### Ключи Telegram API
 
-Telegram требует, чтобы у каждого стороннего клиента были свои ключи приложения. **В репозитории ключей нет, каждый использует свои.**
+Собирать можно двумя способами:
+- **Без ключей** — так собираются все публичные сборки, включая GitHub Actions. В APK нет ничьих ключей, приложение спросит их у пользователя при первом запуске.
+- **Со своими ключами** — для личной сборки. Впишите `APP_ID` и `APP_HASH` в `local.properties`, и приложение не будет их спрашивать. Такой APK не публикуйте: ключи из него можно извлечь.
 
-1. Зайдите на https://my.telegram.org → **API development tools**.
-2. Создайте приложение и скопируйте **api_id** и **api_hash**.
-
-Без них сборка APK остановится с подсказкой. Юнит-тесты запускаются и без ключей.
+Ключи берутся на https://my.telegram.org → **API development tools**. Если ключи заданы с ошибкой, сборка остановится и подскажет, что не так.
 
 ### Вариант 1: GitHub Actions, без компьютера
 
 1. Сделайте форк репозитория.
-2. В форке откройте **Settings → Secrets and variables → Actions** и добавьте секреты `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH`.
-3. Чтобы обновления ставились поверх, добавьте ещё свой ключ подписи: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-4. Откройте **Actions → Android APK → Run workflow**. Через некоторое время APK появится в **Artifacts**, а с отметкой **publish** — в **Releases**.
+2. Чтобы обновления ставились поверх, добавьте в форке свой ключ подписи: **Settings → Secrets and variables → Actions**, секреты `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Ключи Telegram в Actions не нужны и не используются.
+3. Откройте **Actions → Android APK → Run workflow**. Через некоторое время APK появится в **Artifacts**, а с отметкой **publish** — в **Releases**.
 
 Подробно, включая создание ключа подписи: [docs/SIGNING.md](docs/SIGNING.md).
 
@@ -122,8 +130,9 @@ git clone --recursive <адрес этого репозитория> NeiroTg
 cd NeiroTg
 cat > local.properties <<'EOF'
 sdk.dir=/путь/к/Android/sdk
-APP_ID=1234567
-APP_HASH=0123456789abcdef0123456789abcdef
+# Только для личной сборки; без этих строк приложение спросит ключи при запуске:
+# APP_ID=1234567
+# APP_HASH=0123456789abcdef0123456789abcdef
 EOF
 
 ./gradlew :TMessagesProj:testDebugUnitTest          # юнит-тесты
@@ -193,6 +202,6 @@ scripts/sign-apk.sh                                 # APK только для ar
 - an AI module that works only with your own API key (themes, motion, chat summary, translation);
 - update checks against the GitHub releases of the repository a build came from, and an on-device crash log.
 
-It ships **no API keys**: get your own `api_id` and `api_hash` at https://my.telegram.org and put them in `local.properties` as `APP_ID` / `APP_HASH`, or in the `TELEGRAM_APP_ID` / `TELEGRAM_APP_HASH` GitHub secrets for the Actions build. Building and signing: see [docs/SIGNING.md](docs/SIGNING.md).
+Neither the repository nor any published APK carries Telegram API keys: on first launch each user enters their own `api_id` and `api_hash` from https://my.telegram.org, and they stay on that phone. A personal build may embed keys via `APP_ID` / `APP_HASH` in `local.properties`; GitHub Actions builds never do. Building and signing: see [docs/SIGNING.md](docs/SIGNING.md).
 
 Not affiliated with Telegram FZ-LLC or the AyuGram team. Licensed under the GNU GPL, see [LICENSE](LICENSE).

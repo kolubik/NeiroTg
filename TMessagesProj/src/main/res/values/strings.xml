@@ -12357,4 +12357,16 @@
     <string name="NeiroCrashClear">Clear</string>
     <string name="NeiroCrashReport">Crash report</string>
     <string name="NeiroCrashCopied">Report copied: paste it into an issue</string>
+    <string name="NeiroKeysTitle">Telegram API keys</string>
+    <string name="NeiroKeysIntro">NeiroTg is an unofficial client, and Telegram asks every such client to use API keys of its own. This build carries none, so it works with yours: they are free and take a minute to get.</string>
+    <string name="NeiroKeysSteps">1. Open my.telegram.org and sign in with your phone number (the code comes to Telegram).\n2. Choose API development tools.\n3. Create an application: any title and short name, platform Android.\n4. Copy api_id and api_hash below.</string>
+    <string name="NeiroKeysOpenSite">Open my.telegram.org</string>
+    <string name="NeiroKeysSave">Save and restart</string>
+    <string name="NeiroKeysReset">Use the build\'s keys</string>
+    <string name="NeiroKeysResetInfo">Forget your own keys and use the ones this build came with? The app restarts.</string>
+    <string name="NeiroKeysPrivacy">The keys stay on this phone and go only to Telegram, as every client sends its own. Nobody else gets them, and NeiroTg sends them nowhere else.</string>
+    <string name="NeiroKeysBadId">api_id is a number, like 1234567</string>
+    <string name="NeiroKeysBadHash">api_hash is 32 letters and digits (0–9, a–f)</string>
+    <string name="NeiroKeysOwn">yours</string>
+    <string name="NeiroKeysBuiltIn">from the build</string>
 </resources>

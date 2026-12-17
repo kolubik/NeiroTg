@@ -305,6 +305,9 @@ public class ApplicationLoader extends Application {
             return;
         }
 
+        // NeiroTg: the user's own API keys, before anything opens a connection with them.
+        com.radolyn.ayugram.utils.NeiroApiKeys.apply();
+
         // NeiroTg: crash reports stay on the phone, for the user to read and attach to an issue.
         com.radolyn.ayugram.utils.AyuCrashLog.install(applicationContext,
                 "NeiroTg " + BuildVars.BUILD_VERSION_STRING + " (build " + BuildConfig.NEIRO_BUILD + ")");

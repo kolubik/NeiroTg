@@ -26,9 +26,10 @@ public class BuildVars {
     public static boolean NO_SCOPED_STORAGE = Build.VERSION.SDK_INT <= 29;
     public static String BUILD_VERSION_STRING = BuildConfig.BUILD_VERSION_STRING;
 
-    // The fork's own keys from local.properties; the official app's keys must not be used by a fork.
-    public static int APP_ID = BuildConfig.AYU_APP_ID;
-    public static String APP_HASH = BuildConfig.AYU_APP_HASH;
+    // Never the official app's keys. A public NeiroTg build carries none and asks each user for
+    // their own (my.telegram.org) on first launch; a build with keys in local.properties uses those.
+    public static int APP_ID = com.radolyn.ayugram.utils.NeiroApiKeys.appId(BuildConfig.AYU_APP_ID);
+    public static String APP_HASH = com.radolyn.ayugram.utils.NeiroApiKeys.appHash(BuildConfig.AYU_APP_HASH);
 
     // SafetyNet key for Google Identity SDK, set it to empty to disable
     public static String SAFETYNET_KEY = "AIzaSyDqt8P-7F7CPCseMkOiVRgb1LY8RN1bvH8";

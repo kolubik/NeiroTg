@@ -472,4 +472,16 @@
     <string name="NeiroCrashClear">Очистити</string>
     <string name="NeiroCrashReport">Звіт про збій</string>
     <string name="NeiroCrashCopied">Звіт скопійовано: вставте його в issue</string>
+    <string name="NeiroKeysTitle">Ключі Telegram API</string>
+    <string name="NeiroKeysIntro">NeiroTg — неофіційний клієнт, а Telegram вимагає, щоб кожен такий клієнт працював зі своїми ключами API. У цій збірці ключів немає, тому вона працює з вашими. Отримати їх безкоштовно, це займе хвилину.</string>
+    <string name="NeiroKeysSteps">1. Відкрийте my.telegram.org і увійдіть за номером телефону (код прийде в Telegram).\n2. Виберіть API development tools.\n3. Створіть застосунок: будь-які назва й коротке ім’я, платформа Android.\n4. Скопіюйте api_id і api_hash нижче.</string>
+    <string name="NeiroKeysOpenSite">Відкрити my.telegram.org</string>
+    <string name="NeiroKeysSave">Зберегти й перезапустити</string>
+    <string name="NeiroKeysReset">Повернути ключі збірки</string>
+    <string name="NeiroKeysResetInfo">Забути свої ключі й повернути ті, з якими зібрано цю збірку? Застосунок перезапуститься.</string>
+    <string name="NeiroKeysPrivacy">Ключі залишаються на цьому телефоні й ідуть лише в Telegram, як у будь-якого клієнта. Більше їх ніхто не отримує, і NeiroTg нікуди їх не надсилає.</string>
+    <string name="NeiroKeysBadId">api_id — це число, наприклад 1234567</string>
+    <string name="NeiroKeysBadHash">api_hash — це 32 символи: цифри й літери a–f</string>
+    <string name="NeiroKeysOwn">свої</string>
+    <string name="NeiroKeysBuiltIn">зі збірки</string>
 </resources>
