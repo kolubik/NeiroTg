@@ -22,11 +22,14 @@ import java.util.List;
 public final class AyuStore extends SQLiteOpenHelper {
 
     private static final String NAME = "ayu_messages.db";
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
 
     private static final String DELETED = "deleted_message";
     private static final String EDITED = "edited_message";
     private static final String REACTION = "deleted_reaction";
+    private static final String PRESENCE = "presence_log";
+    /** Presence entries kept; older ones go as new ones come. */
+    private static final int PRESENCE_KEEP = 3000;
 
     /** Columns shared by the deleted and edited tables, in AyuMessageBase order. */
     private static final String BASE_COLUMNS =
@@ -64,6 +67,13 @@ public final class AyuStore extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE " + REACTION + " (fakeReactionId INTEGER PRIMARY KEY AUTOINCREMENT, deletedMessageId INTEGER, " +
                 "emoticon TEXT, documentId INTEGER, isCustom INTEGER, count INTEGER, selfSelected INTEGER)");
         db.execSQL("CREATE INDEX reaction_lookup ON " + REACTION + " (deletedMessageId)");
+        createPresence(db);
+    }
+
+    private static void createPresence(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + PRESENCE + " (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "userId INTEGER, time INTEGER, kind INTEGER, value INTEGER)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS presence_lookup ON " + PRESENCE + " (userId, time)");
     }
 
     @Override
@@ -73,6 +83,10 @@ public final class AyuStore extends SQLiteOpenHelper {
             // 2: the signature of a signed channel post, to show who wrote it.
             db.execSQL("ALTER TABLE " + DELETED + " ADD COLUMN postAuthor TEXT");
             db.execSQL("ALTER TABLE " + EDITED + " ADD COLUMN postAuthor TEXT");
+        }
+        if (oldVersion < 3) {
+            // 3: the account's own online history.
+            createPresence(db);
         }
     }
 
@@ -392,6 +406,37 @@ public final class AyuStore extends SQLiteOpenHelper {
             }
         }
         return out;
+    }
+
+    // ----------------------------------------------------------- own presence
+
+    public synchronized void insertPresence(long userId, long timeMs, int kind, long value) {
+        final ContentValues v = new ContentValues();
+        v.put("userId", userId);
+        v.put("time", timeMs);
+        v.put("kind", kind);
+        v.put("value", value);
+        final SQLiteDatabase db = getWritableDatabase();
+        final long id = db.insert(PRESENCE, null, v);
+        if (id > 0 && id % 200 == 0) {
+            db.execSQL("DELETE FROM " + PRESENCE + " WHERE id <= ?", new Object[]{id - PRESENCE_KEEP});
+        }
+    }
+
+    /** The account's entries and the ones for every account (ghost mode), newest first. */
+    public synchronized List<com.radolyn.ayugram.utils.AyuPresencePlan.Entry> getPresence(long userId, int limit) {
+        final List<com.radolyn.ayugram.utils.AyuPresencePlan.Entry> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT time, kind, value FROM " + PRESENCE +
+                " WHERE userId = ? OR userId = 0 ORDER BY time DESC, id DESC LIMIT ?", args(userId, limit))) {
+            while (c.moveToNext()) {
+                out.add(new com.radolyn.ayugram.utils.AyuPresencePlan.Entry(c.getLong(0), c.getInt(1), c.getLong(2)));
+            }
+        }
+        return out;
+    }
+
+    public synchronized void clearPresence(long userId) {
+        getWritableDatabase().delete(PRESENCE, "userId = ? OR userId = 0", args(userId));
     }
 
     // ----------------------------------------------------------- backup

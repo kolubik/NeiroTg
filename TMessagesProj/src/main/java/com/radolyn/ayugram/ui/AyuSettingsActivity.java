@@ -28,6 +28,8 @@ public class AyuSettingsActivity extends BaseFragment {
     private org.telegram.ui.Cells.TextSettingsCell usedCell;
     private final List<TextCheckCell> ghostDetails = new ArrayList<>();
     private final List<String> ghostKeys = new ArrayList<>();
+    /** Ghost parts that are on when ghost mode is on (the "send ..." ones are the other way round). */
+    private final List<TextCheckCell> ghostFollowers = new ArrayList<>();
 
     @Override
     public View createView(Context context) {
@@ -87,12 +89,22 @@ public class AyuSettingsActivity extends BaseFragment {
             for (TextCheckCell cell : ghostDetails) {
                 cell.setChecked(!on);
             }
+            for (TextCheckCell cell : ghostFollowers) {
+                cell.setChecked(on);
+            }
         });
         ghostDetail(context, content, R.string.AyuSendRead, "sendReadPackets", AyuConfig.sendReadPackets, true);
         ghostDetail(context, content, R.string.AyuSendOnline, "sendOnlinePackets", AyuConfig.sendOnlinePackets, true);
         ghostDetail(context, content, R.string.AyuSendTyping, "sendUploadProgress", AyuConfig.sendUploadProgress, true);
         ghostDetail(context, content, R.string.AyuSendStoryViews, "sendStoryViews", AyuConfig.sendStoryViews, true);
-        toggle(context, content, R.string.AyuReadAfterReply, "readAfterReply", AyuConfig.readAfterReply, false);
+        ghostFollowers.add(toggleCell(context, content, R.string.AyuUseScheduled, "useScheduledMessages", AyuConfig.useScheduledMessages, true));
+        ghostFollowers.add(toggleCell(context, content, R.string.AyuOfflineAfterOnline, "sendOfflineAfterOnline", AyuConfig.sendOfflineAfterOnline, true));
+        toggle(context, content, R.string.AyuReadAfterReply, "readAfterReply", AyuConfig.readAfterReply, true);
+        final org.telegram.ui.Cells.TextSettingsCell presence = new org.telegram.ui.Cells.TextSettingsCell(context);
+        presence.setBackground(Theme.getSelectorDrawable(true));
+        presence.setText(LocaleController.getString(R.string.AyuPresenceTitle), false);
+        presence.setOnClickListener(v -> presentFragment(new AyuPresenceActivity()));
+        content.addView(presence, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         info(context, content, R.string.AyuGhostInfo);
 
         header(context, content, R.string.AyuSavingHeader);
@@ -633,6 +645,16 @@ public class AyuSettingsActivity extends BaseFragment {
             cell.setChecked(next);
             ghostCell.setChecked(AyuConfig.isGhostModeActive());
         });
+    }
+
+    private TextCheckCell toggleCell(Context context, LinearLayout parent, int textRes, String key, boolean value, boolean divider) {
+        final TextCheckCell cell = check(context, parent, LocaleController.getString(textRes), value, divider);
+        cell.setOnClickListener(v -> {
+            final boolean next = !AyuConfig.get(key);
+            AyuConfig.set(key, next);
+            cell.setChecked(next);
+        });
+        return cell;
     }
 
     private void toggle(Context context, LinearLayout parent, int textRes, String key, boolean value, boolean divider) {

@@ -1736,6 +1736,9 @@ public class ChatActivity extends BaseFragment implements
     private final static int chat_menu_topics_panel = 75;
     /** NeiroTg: an AI summary of the latest messages, through the user's own provider. */
     private final static int ayu_ai_summary = 1339;
+    /** NeiroTg: this chat's deleted messages, and a peek at a hidden last seen. */
+    private final static int ayu_archive = 1340;
+    private final static int ayu_peek_online = 1341;
 
     private final static int id_chat_compose_panel = 1000;
 
@@ -4088,6 +4091,11 @@ public class ChatActivity extends BaseFragment implements
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/settings", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
                 } else if (id == ayu_ai_summary) {
                     org.telegram.ai.AiChatActions.summarize(ChatActivity.this, messages);
+                } else if (id == ayu_archive) {
+                    com.radolyn.ayugram.utils.AyuArchiveLock.open(getParentActivity(), () ->
+                            presentFragment(new com.radolyn.ayugram.ui.AyuSavedActivity(dialog_id)));
+                } else if (id == ayu_peek_online) {
+                    com.radolyn.ayugram.ui.AyuPeekOnlineDialog.show(ChatActivity.this, currentUser);
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
@@ -4500,6 +4508,13 @@ public class ChatActivity extends BaseFragment implements
             }
             if (org.telegram.ai.AiChatActions.available()) {
                 headerItem.lazilyAddSubItem(ayu_ai_summary, R.drawable.msg_list, LocaleController.getString(R.string.AiChatSummary));
+            }
+            if (chatMode == MODE_DEFAULT) {
+                headerItem.lazilyAddSubItem(ayu_archive, R.drawable.msg_delete, LocaleController.getString(R.string.AyuChatArchive));
+            }
+            if (currentUser != null && !currentUser.bot && !UserObject.isUserSelf(currentUser)
+                    && !UserObject.isReplyUser(currentUser) && !MessagesController.isSupportUser(currentUser)) {
+                headerItem.lazilyAddSubItem(ayu_peek_online, R.drawable.msg_views, LocaleController.getString(R.string.AyuPeekOnline));
             }
             if (ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
                 RLottieDrawable drawable = new RLottieDrawable(R.raw.boosts, dp(24), dp(24));

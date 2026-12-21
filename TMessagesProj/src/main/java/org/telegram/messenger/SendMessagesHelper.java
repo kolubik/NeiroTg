@@ -2247,6 +2247,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messages == null || messages.isEmpty()) {
             return 0;
         }
+        // AyuGram ghost mode: forwards go out scheduled too, so they do not show the sender online.
+        // Called again with the new date, which is then left as it is.
+        final int ghostScheduleDate = com.radolyn.ayugram.utils.AyuGhost.scheduleDate(currentAccount, peer, scheduleDate);
+        if (ghostScheduleDate != scheduleDate) {
+            return sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, ghostScheduleDate,
+                    scheduleRepeatPeriod, replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams);
+        }
         int sendResult = 0;
         long myId = getUserConfig().getClientUserId();
         boolean isChannel = false;
@@ -4439,7 +4446,6 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void sendMessage(SendMessageParams sendMessageParams) {
-        com.radolyn.ayugram.utils.AyuGhost.onOwnMessageSent(currentAccount, sendMessageParams.peer);
         final SendMessageChatArguments sendMessageChatArguments = sendMessageParams.sendMessageChatArguments != null ?
                 sendMessageParams.sendMessageChatArguments : SendMessageChatArguments.EMPTY;
         String message = sendMessageParams.message;
@@ -4465,7 +4471,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         TLRPC.ReplyMarkup replyMarkup = sendMessageParams.replyMarkup;
         HashMap<String, String> params = sendMessageParams.params;
         boolean notify = sendMessageParams.notify;
-        int scheduleDate = sendMessageParams.scheduleDate;
+        // AyuGram ghost mode: a message sent now shows the sender online; a scheduled one does not.
+        int scheduleDate = sendMessageParams.retryMessageObject != null
+                ? sendMessageParams.scheduleDate
+                : com.radolyn.ayugram.utils.AyuGhost.scheduleDate(currentAccount, sendMessageParams.peer, sendMessageParams.scheduleDate);
         int scheduleRepeatPeriod = sendMessageParams.scheduleRepeatPeriod;
         int ttl = sendMessageParams.ttl;
         Object parentObject = sendMessageParams.parentObject;

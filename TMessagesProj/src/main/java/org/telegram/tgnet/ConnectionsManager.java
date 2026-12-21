@@ -425,7 +425,7 @@ public class ConnectionsManager extends BaseController {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }
         // AyuGram ghost mode: hold back read receipts, typing and online status.
-        if (com.radolyn.ayugram.utils.AyuGhost.intercept(object, onComplete, onCompleteTimestamp)) {
+        if (com.radolyn.ayugram.utils.AyuGhost.intercept(currentAccount, object, onComplete, onCompleteTimestamp)) {
             return;
         }
         try {

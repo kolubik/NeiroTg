@@ -68,6 +68,13 @@ public final class AyuConfig {
     public static volatile boolean sendStoryViews;
     /** In ghost mode, mark a chat read on the server once the account replies in it. */
     public static volatile boolean readAfterReply;
+    /**
+     * Send messages as scheduled a few seconds ahead: sending a message shows the account online
+     * to everyone, a scheduled message the server delivers does not. AyuGram's way out.
+     */
+    public static volatile boolean useScheduledMessages;
+    /** Right after anything that may show the account online, tell the server it is offline. */
+    public static volatile boolean sendOfflineAfterOnline;
 
     private static boolean loaded;
 
@@ -114,6 +121,11 @@ public final class AyuConfig {
         // Stories used to follow read receipts: keep that for whoever had ghost mode on.
         sendStoryViews = p.contains("sendStoryViews") ? p.getBoolean("sendStoryViews", true) : sendReadPackets;
         readAfterReply = p.getBoolean("readAfterReply", true);
+        // Whoever already had the online status hidden gets the two new ghost parts with it.
+        useScheduledMessages = p.contains("useScheduledMessages")
+                ? p.getBoolean("useScheduledMessages", false) : !sendOnlinePackets;
+        sendOfflineAfterOnline = p.contains("sendOfflineAfterOnline")
+                ? p.getBoolean("sendOfflineAfterOnline", false) : !sendOnlinePackets;
         loaded = true;
     }
 
@@ -146,6 +158,8 @@ public final class AyuConfig {
             case "sendUploadProgress": sendUploadProgress = value; break;
             case "sendStoryViews": sendStoryViews = value; break;
             case "readAfterReply": readAfterReply = value; break;
+            case "useScheduledMessages": useScheduledMessages = value; break;
+            case "sendOfflineAfterOnline": sendOfflineAfterOnline = value; break;
             default: throw new IllegalArgumentException(key);
         }
     }
@@ -179,6 +193,8 @@ public final class AyuConfig {
             case "sendUploadProgress": return sendUploadProgress;
             case "sendStoryViews": return sendStoryViews;
             case "readAfterReply": return readAfterReply;
+            case "useScheduledMessages": return useScheduledMessages;
+            case "sendOfflineAfterOnline": return sendOfflineAfterOnline;
             default: throw new IllegalArgumentException(key);
         }
     }
@@ -321,6 +337,9 @@ public final class AyuConfig {
         set("sendOnlinePackets", !on);
         set("sendUploadProgress", !on);
         set("sendStoryViews", !on);
+        set("useScheduledMessages", on);
+        set("sendOfflineAfterOnline", on);
+        com.radolyn.ayugram.utils.AyuPresenceLog.onGhostMode(on);
     }
 
     public static boolean saveDeletedMessageFor(int accountId, long dialogId) {
