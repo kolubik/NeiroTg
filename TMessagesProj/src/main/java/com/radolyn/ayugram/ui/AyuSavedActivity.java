@@ -89,6 +89,8 @@ public class AyuSavedActivity extends BaseFragment {
     private static final int EXPORT_ITEM = 15;
     private static final int EXCLUDE_ITEM = 16;
     private static final int MUTE_ITEM = 17;
+    private static final int STATS_ITEM = 18;
+    private static final int STORIES_ITEM = 19;
 
     private static final int VIEW_LIST = 0;
     private static final int VIEW_DAY = 1;
@@ -233,6 +235,10 @@ public class AyuSavedActivity extends BaseFragment {
                     setFilter(AyuArchiveLayout.Filter.THEIRS);
                 } else if (id == EXPORT_ITEM) {
                     exportChat();
+                } else if (id == STATS_ITEM) {
+                    AyuArchiveStatsDialog.show(AyuSavedActivity.this, isChatMode() ? dialogId : 0);
+                } else if (id == STORIES_ITEM) {
+                    presentFragment(new AyuDeletedStoriesActivity());
                 } else if (id == EXCLUDE_ITEM) {
                     final boolean excluded = !com.radolyn.ayugram.AyuConfig.isExcluded(dialogId);
                     com.radolyn.ayugram.AyuConfig.setExcluded(dialogId, excluded);
@@ -333,12 +339,16 @@ public class AyuSavedActivity extends BaseFragment {
             more.addSubItem(FILTER_MINE, R.drawable.msg_forward, LocaleController.getString(R.string.AyuFilterMine));
             more.addSubItem(FILTER_THEIRS, R.drawable.msg_forward, LocaleController.getString(R.string.AyuFilterTheirs));
             more.addSubItem(EXPORT_ITEM, R.drawable.msg_share, LocaleController.getString(R.string.AyuExportChat));
+            more.addSubItem(STATS_ITEM, R.drawable.msg_stats, LocaleController.getString(R.string.NeiroStatsTitle));
             excludeItem = more.addSubItem(EXCLUDE_ITEM, R.drawable.msg_block, "");
             muteItem = more.addSubItem(MUTE_ITEM, R.drawable.msg_mute, "");
             more.addSubItem(CLEAR_ITEM, R.drawable.msg_delete, LocaleController.getString(R.string.AyuForgetChat));
             updateChatToggles();
         } else {
-            menu.addItem(CLEAR_ITEM, R.drawable.msg_delete);
+            final ActionBarMenuItem more = menu.addItem(MORE_ITEM, R.drawable.ic_ab_other);
+            more.addSubItem(STATS_ITEM, R.drawable.msg_stats, LocaleController.getString(R.string.NeiroStatsTitle));
+            more.addSubItem(STORIES_ITEM, R.drawable.msg_stories_saved, LocaleController.getString(R.string.NeiroDeletedStories));
+            more.addSubItem(CLEAR_ITEM, R.drawable.msg_delete, LocaleController.getString(R.string.AyuClearSaved));
         }
     }
 
@@ -756,6 +766,19 @@ public class AyuSavedActivity extends BaseFragment {
                     .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                     .show());
         }
+        if (hasFile && m.dialogId != 0) {
+            labels.add(LocaleController.getString(R.string.AyuResendMedia));
+            actions.add(() -> new AlertDialog.Builder(getParentActivity())
+                    .setTitle(chatTitle(m.dialogId))
+                    .setMessage(LocaleController.getString(R.string.AyuResendMediaInfo))
+                    .setPositiveButton(LocaleController.getString(R.string.Send), (d, w) -> {
+                        resendMedia(m, file);
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.forward,
+                                LocaleController.getString(R.string.AyuResendTextDone)).show();
+                    })
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                    .show());
+        }
         if (deleted && m instanceof DeletedMessage) {
             labels.add(LocaleController.getString(R.string.AyuForgetMessage));
             actions.add(() -> askToForgetMessage((DeletedMessage) m));
@@ -766,6 +789,31 @@ public class AyuSavedActivity extends BaseFragment {
         new AlertDialog.Builder(getParentActivity())
                 .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> actions.get(which).run())
                 .show();
+    }
+
+    /**
+     * Uploads a kept file to its chat again, as a new message from you: photos and videos as
+     * media, everything else (voice and round videos included) as a file. The text goes along
+     * as the caption.
+     */
+    private void resendMedia(AyuMessageBase m, File file) {
+        final int kind = AyuMessageUtils.mediaKind(m);
+        final String caption = TextUtils.isEmpty(m.text) ? null : m.text;
+        if (kind == AyuMessageUtils.MEDIA_PHOTO || kind == AyuMessageUtils.MEDIA_VIDEO) {
+            final org.telegram.messenger.SendMessagesHelper.SendingMediaInfo info = new org.telegram.messenger.SendMessagesHelper.SendingMediaInfo();
+            info.path = file.getAbsolutePath();
+            info.isVideo = kind == AyuMessageUtils.MEDIA_VIDEO;
+            info.caption = caption;
+            final ArrayList<org.telegram.messenger.SendMessagesHelper.SendingMediaInfo> media = new ArrayList<>();
+            media.add(info);
+            org.telegram.messenger.SendMessagesHelper.prepareSendingMedia(getAccountInstance(), media, m.dialogId,
+                    null, null, null, null, false, false, null, true, 0, 0, 0, false, null, null, 0, false, 0, 0, null);
+        } else {
+            final ArrayList<String> paths = new ArrayList<>();
+            paths.add(file.getAbsolutePath());
+            org.telegram.messenger.SendMessagesHelper.prepareSendingDocuments(getAccountInstance(), paths, paths, null,
+                    caption, m.mimeType, m.dialogId, null, null, null, null, null, true, 0, null, null, 0, false, 0);
+        }
     }
 
     /**

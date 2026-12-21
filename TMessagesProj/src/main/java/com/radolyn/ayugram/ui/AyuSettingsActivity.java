@@ -108,6 +108,7 @@ public class AyuSettingsActivity extends BaseFragment {
 
         header(context, content, R.string.AyuSavingHeader);
         toggle(context, content, R.string.AyuSaveDeleted, "saveDeletedMessages", AyuConfig.saveDeletedMessages, true);
+        toggle(context, content, R.string.NeiroSaveDeletedStories, "saveDeletedStories", AyuConfig.saveDeletedStories, true);
         toggle(context, content, R.string.AyuSaveEdited, "saveMessagesHistory", AyuConfig.saveMessagesHistory, true);
         toggle(context, content, R.string.AyuSaveMedia, "saveMedia", AyuConfig.saveMedia, true);
         toggle(context, content, R.string.AyuSaveReactions, "saveReactions", AyuConfig.saveReactions, true);

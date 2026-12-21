@@ -22,12 +22,13 @@ import java.util.List;
 public final class AyuStore extends SQLiteOpenHelper {
 
     private static final String NAME = "ayu_messages.db";
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
 
     private static final String DELETED = "deleted_message";
     private static final String EDITED = "edited_message";
     private static final String REACTION = "deleted_reaction";
     private static final String PRESENCE = "presence_log";
+    private static final String STORY = "deleted_story";
     /** Presence entries kept; older ones go as new ones come. */
     private static final int PRESENCE_KEEP = 3000;
 
@@ -68,6 +69,14 @@ public final class AyuStore extends SQLiteOpenHelper {
                 "emoticon TEXT, documentId INTEGER, isCustom INTEGER, count INTEGER, selfSelected INTEGER)");
         db.execSQL("CREATE INDEX reaction_lookup ON " + REACTION + " (deletedMessageId)");
         createPresence(db);
+        createStories(db);
+    }
+
+    private static void createStories(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + STORY + " (fakeId INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "userId INTEGER, dialogId INTEGER, storyId INTEGER, date INTEGER, caption TEXT, " +
+                "mediaPath TEXT, isVideo INTEGER, entityCreateDate INTEGER)");
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS story_lookup ON " + STORY + " (userId, dialogId, storyId)");
     }
 
     private static void createPresence(SQLiteDatabase db) {
@@ -87,6 +96,10 @@ public final class AyuStore extends SQLiteOpenHelper {
         if (oldVersion < 3) {
             // 3: the account's own online history.
             createPresence(db);
+        }
+        if (oldVersion < 4) {
+            // 4: stories deleted by their authors.
+            createStories(db);
         }
     }
 
@@ -344,7 +357,7 @@ public final class AyuStore extends SQLiteOpenHelper {
     /** Paths of kept files, so the store and the attachments folder can be reconciled. */
     public synchronized List<String> mediaPaths() {
         final List<String> out = new ArrayList<>();
-        for (String table : new String[]{DELETED, EDITED}) {
+        for (String table : new String[]{DELETED, EDITED, STORY}) {
             try (Cursor c = getReadableDatabase().rawQuery(
                     "SELECT mediaPath FROM " + table + " WHERE mediaPath IS NOT NULL AND mediaPath != ''", null)) {
                 while (c.moveToNext()) {
@@ -389,6 +402,7 @@ public final class AyuStore extends SQLiteOpenHelper {
                 " WHERE entityCreateDate > 0 AND entityCreateDate < ?)", new Object[]{cutoff});
         int removed = db.delete(DELETED, "entityCreateDate > 0 AND entityCreateDate < ?", where);
         removed += db.delete(EDITED, "entityCreateDate > 0 AND entityCreateDate < ?", where);
+        removed += db.delete(STORY, "entityCreateDate > 0 AND entityCreateDate < ?", where);
         return removed;
     }
 
@@ -451,6 +465,113 @@ public final class AyuStore extends SQLiteOpenHelper {
         getWritableDatabase().delete(PRESENCE, "userId = ? OR userId = 0", args(userId));
     }
 
+    // ----------------------------------------------------------- deleted stories
+
+    /** A story its author deleted, as far as this phone had it. */
+    public static final class KeptStory {
+        public long id;
+        public long dialogId;
+        public int storyId;
+        public int date;
+        public String caption;
+        public String mediaPath;
+        public boolean video;
+        public int keptAt;
+    }
+
+    public synchronized void insertStory(long userId, KeptStory s) {
+        final ContentValues v = new ContentValues();
+        v.put("userId", userId);
+        v.put("dialogId", s.dialogId);
+        v.put("storyId", s.storyId);
+        v.put("date", s.date);
+        v.put("caption", s.caption);
+        v.put("mediaPath", s.mediaPath);
+        v.put("isVideo", s.video ? 1 : 0);
+        v.put("entityCreateDate", s.keptAt);
+        getWritableDatabase().insertWithOnConflict(STORY, null, v, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    public synchronized List<KeptStory> getStories(long userId, int limit) {
+        final List<KeptStory> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT fakeId, dialogId, storyId, date, caption, mediaPath, isVideo, entityCreateDate FROM " +
+                STORY + " WHERE userId = ? ORDER BY entityCreateDate DESC, fakeId DESC LIMIT ?", args(userId, limit))) {
+            while (c.moveToNext()) {
+                final KeptStory s = new KeptStory();
+                s.id = c.getLong(0);
+                s.dialogId = c.getLong(1);
+                s.storyId = c.getInt(2);
+                s.date = c.getInt(3);
+                s.caption = c.getString(4);
+                s.mediaPath = c.getString(5);
+                s.video = c.getInt(6) != 0;
+                s.keptAt = c.getInt(7);
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
+    /** Forgets one kept story; returns its file, for the caller to delete. */
+    public synchronized String deleteStory(long id) {
+        String path = null;
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT mediaPath FROM " + STORY + " WHERE fakeId = ?", args(id))) {
+            if (c.moveToFirst()) {
+                path = c.getString(0);
+            }
+        }
+        getWritableDatabase().delete(STORY, "fakeId = ?", args(id));
+        return path;
+    }
+
+    // ----------------------------------------------------------- statistics
+
+    /**
+     * Whose deleted messages were kept most often, other than the account's own: author id
+     * (a user, or the chat for anonymous posts) and count, most first. {@code dialogId} 0
+     * means every chat.
+     */
+    public synchronized List<long[]> topDeletedAuthors(long userId, long dialogId, int limit) {
+        final List<long[]> out = new ArrayList<>();
+        final String author = "CASE WHEN fromId = 0 THEN dialogId ELSE fromId END";
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT " + author + " AS a, COUNT(*) AS n FROM " + DELETED +
+                " WHERE userId = ? AND (CAST(? AS INTEGER) = 0 OR dialogId = ?) AND " + author + " != CAST(? AS INTEGER) GROUP BY a ORDER BY n DESC LIMIT ?",
+                args(userId, dialogId, dialogId, userId, limit))) {
+            while (c.moveToNext()) {
+                out.add(new long[]{c.getLong(0), c.getLong(1)});
+            }
+        }
+        return out;
+    }
+
+    /** When each deleted message since {@code since} (unix seconds) was caught. */
+    public synchronized List<Integer> deletedTimes(long userId, long dialogId, int since) {
+        final List<Integer> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT entityCreateDate FROM " + DELETED +
+                " WHERE userId = ? AND (CAST(? AS INTEGER) = 0 OR dialogId = ?) AND entityCreateDate >= ?",
+                args(userId, dialogId, dialogId, since))) {
+            while (c.moveToNext()) {
+                out.add(c.getInt(0));
+            }
+        }
+        return out;
+    }
+
+    /** Kept deleted messages, edited messages and deleted stories. */
+    public synchronized int[] totals(long userId, long dialogId) {
+        final int[] out = new int[3];
+        final String[] queries = {
+                "SELECT COUNT(*) FROM " + DELETED + " WHERE userId = ? AND (CAST(? AS INTEGER) = 0 OR dialogId = ?)",
+                "SELECT COUNT(DISTINCT dialogId || ':' || messageId) FROM " + EDITED + " WHERE userId = ? AND (CAST(? AS INTEGER) = 0 OR dialogId = ?)",
+                "SELECT COUNT(*) FROM " + STORY + " WHERE userId = ? AND (CAST(? AS INTEGER) = 0 OR dialogId = ?)"};
+        for (int i = 0; i < queries.length; i++) {
+            try (Cursor c = getReadableDatabase().rawQuery(queries[i], args(userId, dialogId, dialogId))) {
+                out[i] = c.moveToFirst() ? c.getInt(0) : 0;
+            }
+        }
+        return out;
+    }
+
     // ----------------------------------------------------------- backup
 
     /**
@@ -465,7 +586,7 @@ public final class AyuStore extends SQLiteOpenHelper {
             // Not in WAL mode: the main file is already whole.
         }
         final java.io.File source = ApplicationLoader.applicationContext.getDatabasePath(NAME);
-        if (!org.telegram.messenger.AndroidUtilities.copyFile(source, target)) {
+        if (!com.radolyn.ayugram.utils.AyuFiles.copyFile(source, target)) {
             throw new java.io.IOException("could not copy " + source);
         }
     }
@@ -498,7 +619,7 @@ public final class AyuStore extends SQLiteOpenHelper {
             for (String suffix : new String[]{"-wal", "-shm", "-journal"}) {
                 new java.io.File(target.getPath() + suffix).delete();
             }
-            if (!org.telegram.messenger.AndroidUtilities.copyFile(source, target)) {
+            if (!com.radolyn.ayugram.utils.AyuFiles.copyFile(source, target)) {
                 throw new java.io.IOException("could not write " + target);
             }
         }
@@ -512,8 +633,8 @@ public final class AyuStore extends SQLiteOpenHelper {
         final SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
-            for (String table : new String[]{DELETED, EDITED}) {
-                for (String column : new String[]{"mediaPath", "hqThumbPath"}) {
+            for (String table : new String[]{DELETED, EDITED, STORY}) {
+                for (String column : STORY.equals(table) ? new String[]{"mediaPath"} : new String[]{"mediaPath", "hqThumbPath"}) {
                     final List<long[]> ids = new ArrayList<>();
                     final List<String> paths = new ArrayList<>();
                     try (Cursor c = db.rawQuery("SELECT fakeId, " + column + " FROM " + table +
@@ -545,6 +666,7 @@ public final class AyuStore extends SQLiteOpenHelper {
         db.delete(REACTION, null, null);
         db.delete(DELETED, null, null);
         db.delete(EDITED, null, null);
+        db.delete(STORY, null, null);
     }
 
     /** Drops the rows whose kept file is one of {@code paths}: used when space is reclaimed. */
@@ -560,6 +682,7 @@ public final class AyuStore extends SQLiteOpenHelper {
                 v.putNull("mediaPath");
                 db.update(DELETED, v, "mediaPath = ?", new String[]{path});
                 db.update(EDITED, v, "mediaPath = ?", new String[]{path});
+                db.update(STORY, v, "mediaPath = ?", new String[]{path});
             }
             db.setTransactionSuccessful();
         } finally {

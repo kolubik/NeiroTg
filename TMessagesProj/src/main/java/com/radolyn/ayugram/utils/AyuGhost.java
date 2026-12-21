@@ -218,7 +218,8 @@ public final class AyuGhost {
     public static int scheduleDate(int account, long dialogId, int scheduleDate) {
         AyuConfig.load();
         if (scheduleDate != 0 || !AyuConfig.useScheduledMessages || AyuConfig.sendOnlinePackets
-                || dialogId == 0 || org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId)) {
+                || dialogId == 0 || org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId)
+                || AyuConfig.isGhostInstant(dialogId)) {
             return scheduleDate;
         }
         if (dialogId == org.telegram.messenger.UserConfig.getInstance(account).getClientUserId()) {

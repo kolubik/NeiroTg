@@ -31,6 +31,7 @@ public final class AyuCrashLog {
             final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
             Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
                 try {
+                    AyuSafeMode.onCrash();
                     write(appVersion, thread, error);
                 } catch (Throwable ignore) {
                     // Writing the report must never hide the crash itself.

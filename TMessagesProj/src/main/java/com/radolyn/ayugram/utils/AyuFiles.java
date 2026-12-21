@@ -60,6 +60,17 @@ public final class AyuFiles {
         out.closeEntry();
     }
 
+    /** Copies a file; true when it all arrived. */
+    public static boolean copyFile(File source, File target) {
+        try (InputStream in = new BufferedInputStream(new FileInputStream(source));
+             OutputStream out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(target))) {
+            copy(in, out);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     public static long copy(InputStream in, OutputStream out) throws IOException {
         final byte[] buffer = new byte[64 * 1024];
         long total = 0;

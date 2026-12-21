@@ -19,6 +19,8 @@ public final class AyuConfig {
 
     // Keeping messages.
     public static volatile boolean saveDeletedMessages;
+    /** Stories their authors deleted, as far as this phone had them. */
+    public static volatile boolean saveDeletedStories;
     public static volatile boolean saveMessagesHistory;
     public static volatile boolean saveMedia;
     public static volatile boolean saveReactions;
@@ -59,6 +61,8 @@ public final class AyuConfig {
     private static volatile Set<Long> excludedDialogs = new HashSet<>();
     /** Chats kept from, but without notifications. */
     private static volatile Set<Long> mutedDialogs = new HashSet<>();
+    /** Chats where ghost mode sends messages at once instead of scheduling them. */
+    private static volatile Set<Long> ghostInstantDialogs = new HashSet<>();
 
     // Ghost mode: each is what Telegram normally sends; ghost mode turns all three off.
     public static volatile boolean sendReadPackets;
@@ -100,6 +104,7 @@ public final class AyuConfig {
         }
         final SharedPreferences p = prefs();
         saveDeletedMessages = p.getBoolean("saveDeletedMessages", true);
+        saveDeletedStories = p.getBoolean("saveDeletedStories", true);
         saveMessagesHistory = p.getBoolean("saveMessagesHistory", true);
         saveMedia = p.getBoolean("saveMedia", true);
         saveReactions = p.getBoolean("saveReactions", true);
@@ -124,6 +129,7 @@ public final class AyuConfig {
         retentionDays = p.getInt("retentionDays", 0);
         excludedDialogs = readIds(p, "excludedDialogs");
         mutedDialogs = readIds(p, "notifyMutedDialogs");
+        ghostInstantDialogs = readIds(p, "ghostInstantDialogs");
         sendReadPackets = p.getBoolean("sendReadPackets", true);
         sendOnlinePackets = p.getBoolean("sendOnlinePackets", true);
         sendUploadProgress = p.getBoolean("sendUploadProgress", true);
@@ -148,6 +154,7 @@ public final class AyuConfig {
         prefs().edit().putBoolean(key, value).apply();
         switch (key) {
             case "saveDeletedMessages": saveDeletedMessages = value; break;
+            case "saveDeletedStories": saveDeletedStories = value; break;
             case "saveMessagesHistory": saveMessagesHistory = value; break;
             case "saveMedia": saveMedia = value; break;
             case "saveReactions": saveReactions = value; break;
@@ -185,6 +192,7 @@ public final class AyuConfig {
         load();
         switch (key) {
             case "saveDeletedMessages": return saveDeletedMessages;
+            case "saveDeletedStories": return saveDeletedStories;
             case "saveMessagesHistory": return saveMessagesHistory;
             case "saveMedia": return saveMedia;
             case "saveReactions": return saveReactions;
@@ -314,6 +322,22 @@ public final class AyuConfig {
     public static synchronized void setNotifyMuted(long dialogId, boolean muted) {
         load();
         mutedDialogs = writeIds("notifyMutedDialogs", mutedDialogs, dialogId, muted);
+    }
+
+    /** True when ghost mode sends to this chat at once (it then shows you online there). */
+    public static boolean isGhostInstant(long dialogId) {
+        load();
+        return ghostInstantDialogs.contains(dialogId);
+    }
+
+    public static synchronized void setGhostInstant(long dialogId, boolean instant) {
+        load();
+        ghostInstantDialogs = writeIds("ghostInstantDialogs", ghostInstantDialogs, dialogId, instant);
+    }
+
+    public static Set<Long> ghostInstantDialogs() {
+        load();
+        return new HashSet<>(ghostInstantDialogs);
     }
 
     /**

@@ -1739,6 +1739,8 @@ public class ChatActivity extends BaseFragment implements
     /** NeiroTg: this chat's deleted messages, and a peek at a hidden last seen. */
     private final static int ayu_archive = 1340;
     private final static int ayu_peek_online = 1341;
+    private final static int ayu_ghost_badge = 1342;
+    private ActionBarMenuItem ayuGhostBadge;
 
     private final static int id_chat_compose_panel = 1000;
 
@@ -4094,6 +4096,8 @@ public class ChatActivity extends BaseFragment implements
                 } else if (id == ayu_archive) {
                     com.radolyn.ayugram.utils.AyuArchiveLock.open(getParentActivity(), () ->
                             presentFragment(new com.radolyn.ayugram.ui.AyuSavedActivity(dialog_id)));
+                } else if (id == ayu_ghost_badge) {
+                    com.radolyn.ayugram.ui.AyuGhostChatDialog.show(ChatActivity.this, dialog_id, ChatActivity.this::updateAyuGhostBadge);
                 } else if (id == ayu_peek_online) {
                     com.radolyn.ayugram.ui.AyuPeekOnlineDialog.show(ChatActivity.this, currentUser);
                 } else if (id == search) {
@@ -4358,6 +4362,12 @@ public class ChatActivity extends BaseFragment implements
                     audioCallIconItem.setVisibility(View.GONE);
                 }
             }
+        }
+        // NeiroTg: a ghost in the header while ghost mode is on; tapping it gives this chat's options.
+        if (chatMode == 0 && !isReport() && !UserObject.isReplyUser(currentUser)) {
+            ayuGhostBadge = menu.addItem(ayu_ghost_badge, R.drawable.ayu_ghost);
+            ayuGhostBadge.setContentDescription(LocaleController.getString(R.string.AyuGhostMode));
+            updateAyuGhostBadge();
         }
         /*
         Choreographer60FpsContent.getInstance().addFrameCallback(justForTest = () -> {
@@ -31469,10 +31479,18 @@ public class ChatActivity extends BaseFragment implements
 
     Bulletin.Delegate bulletinDelegate;
 
+    private void updateAyuGhostBadge() {
+        if (ayuGhostBadge != null) {
+            ayuGhostBadge.setVisibility(com.radolyn.ayugram.AyuConfig.isGhostModeActive() && !inPreviewMode ? View.VISIBLE : View.GONE);
+            ayuGhostBadge.setAlpha(com.radolyn.ayugram.AyuConfig.isGhostInstant(dialog_id) ? 0.5f : 1f);
+        }
+    }
+
     @Override
     public void onResume() {
         super.onResume();
         checkShowBlur(false);
+        updateAyuGhostBadge();
         activityResumeTime = System.currentTimeMillis();
         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {
             // the chat was kept open (back stack, app in background): the bot's description is not pushed by the server

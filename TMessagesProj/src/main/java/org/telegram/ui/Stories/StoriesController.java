@@ -881,6 +881,7 @@ public class StoriesController {
                     if (currentUserStory.stories.get(i).id == newStory.id) {
                         found = true;
                         if (newStory instanceof TL_stories.TL_storyItemDeleted) {
+                            com.radolyn.ayugram.utils.AyuDeletedStories.onDeleted(currentAccount, dialogId, currentUserStory.stories.get(i));
                             currentUserStory.stories.remove(i);
                             FileLog.d("StoriesController remove story id=" + newStory.id);
                             changed = true;

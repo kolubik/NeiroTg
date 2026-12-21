@@ -417,6 +417,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         instance = this;
         // AyuGram: ask the panel for its fastest mode before the first frame.
         com.radolyn.ayugram.utils.AyuDisplay.applyTo(this);
+        // NeiroTg: after crashes at launch, say that background features are paused for this run.
+        if (com.radolyn.ayugram.utils.AyuSafeMode.takeAnnouncement()) {
+            AndroidUtilities.runOnUIThread(() -> com.radolyn.ayugram.ui.AyuSafeModeNotice.show(this), 1500);
+        }
         ApplicationLoader.postInitApplication();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
@@ -1133,7 +1137,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (LoginActivity.loadCurrentState(false, currentAccount).getInt("currentViewNum", 0) != 0) {
             return new LoginActivity();
         }
-        return new IntroActivity();
+        return new com.radolyn.ayugram.ui.NeiroWelcomeActivity();
     }
 
     public FireworksOverlay getFireworksOverlay() {

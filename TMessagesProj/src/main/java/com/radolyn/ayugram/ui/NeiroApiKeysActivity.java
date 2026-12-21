@@ -62,6 +62,9 @@ public class NeiroApiKeysActivity extends BaseFragment {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20), dp(16), dp(20), dp(24));
 
+        if (firstRun) {
+            content.addView(NeiroLogo.create(context, 72), LayoutHelper.createLinear(72, 72, Gravity.CENTER_HORIZONTAL, 0, 8, 0, 16));
+        }
         final TextView intro = text(context, LocaleController.getString(R.string.NeiroKeysIntro), 15);
         content.addView(intro, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
@@ -167,7 +170,7 @@ public class NeiroApiKeysActivity extends BaseFragment {
         return field;
     }
 
-    private static TextView button(Context context, String label, boolean primary, View.OnClickListener onClick) {
+    static TextView button(Context context, String label, boolean primary, View.OnClickListener onClick) {
         final TextView button = new TextView(context);
         button.setText(label);
         button.setGravity(Gravity.CENTER);
