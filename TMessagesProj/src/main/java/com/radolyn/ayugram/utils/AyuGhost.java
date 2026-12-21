@@ -37,7 +37,12 @@ public final class AyuGhost {
         // Typing and upload progress: dropped; nobody waits on a reply.
         if (!AyuConfig.sendUploadProgress
                 && (object instanceof TLRPC.TL_messages_setTyping || object instanceof TLRPC.TL_messages_setEncryptedTyping)) {
-            return true;
+            // Optionally kept in groups and channels, where many people type at once.
+            final boolean group = object instanceof TLRPC.TL_messages_setTyping
+                    && !(((TLRPC.TL_messages_setTyping) object).peer instanceof TLRPC.TL_inputPeerUser);
+            if (!(AyuConfig.typingInGroups && group)) {
+                return true;
+            }
         }
 
         // Online status: still sent, but always as offline, so the session stays alive.
@@ -226,7 +231,8 @@ public final class AyuGhost {
             }
         }
         // The server sends a message scheduled less than 10 seconds ahead at once, as a normal one.
-        return org.telegram.tgnet.ConnectionsManager.getInstance(account).getCurrentTime() + 12;
+        return org.telegram.tgnet.ConnectionsManager.getInstance(account).getCurrentTime()
+                + AyuGhostPlan.clampDelay(AyuConfig.scheduleDelaySec);
     }
 
     /**

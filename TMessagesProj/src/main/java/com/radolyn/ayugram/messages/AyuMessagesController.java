@@ -80,6 +80,7 @@ public final class AyuMessagesController {
                 }
             }
             store.insertEdited(revision);
+            com.radolyn.ayugram.utils.AyuRevisionsCache.add(prefs.getAccountId(), prefs.getDialogId(), prefs.getMessageId());
             com.radolyn.ayugram.utils.AyuNotifier.onEdited(prefs.getAccountId(), revision, newMessage);
         } catch (Exception e) {
             FileLog.e("AyuGram: onMessageEdited", e);

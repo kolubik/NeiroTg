@@ -75,6 +75,15 @@ public final class AyuConfig {
     public static volatile boolean useScheduledMessages;
     /** Right after anything that may show the account online, tell the server it is offline. */
     public static volatile boolean sendOfflineAfterOnline;
+    /** How far ahead ghost mode schedules a message, in seconds (at least 11). */
+    public static volatile int scheduleDelaySec;
+    /** In ghost mode, still show "typing" in groups and channels. */
+    public static volatile boolean typingInGroups;
+    /** Turn ghost mode on and off by the clock. */
+    public static volatile boolean ghostScheduleEnabled;
+    /** The schedule's window, in minutes of the day. */
+    public static volatile int ghostFromMinute;
+    public static volatile int ghostToMinute;
 
     private static boolean loaded;
 
@@ -124,6 +133,11 @@ public final class AyuConfig {
         // Whoever already had the online status hidden gets the two new ghost parts with it.
         useScheduledMessages = p.contains("useScheduledMessages")
                 ? p.getBoolean("useScheduledMessages", false) : !sendOnlinePackets;
+        scheduleDelaySec = com.radolyn.ayugram.utils.AyuGhostPlan.clampDelay(p.getInt("scheduleDelaySec", 12));
+        typingInGroups = p.getBoolean("typingInGroups", false);
+        ghostScheduleEnabled = p.getBoolean("ghostScheduleEnabled", false);
+        ghostFromMinute = p.getInt("ghostFromMinute", 23 * 60);
+        ghostToMinute = p.getInt("ghostToMinute", 8 * 60);
         sendOfflineAfterOnline = p.contains("sendOfflineAfterOnline")
                 ? p.getBoolean("sendOfflineAfterOnline", false) : !sendOnlinePackets;
         loaded = true;
@@ -160,6 +174,8 @@ public final class AyuConfig {
             case "readAfterReply": readAfterReply = value; break;
             case "useScheduledMessages": useScheduledMessages = value; break;
             case "sendOfflineAfterOnline": sendOfflineAfterOnline = value; break;
+            case "typingInGroups": typingInGroups = value; break;
+            case "ghostScheduleEnabled": ghostScheduleEnabled = value; break;
             default: throw new IllegalArgumentException(key);
         }
     }
@@ -195,6 +211,8 @@ public final class AyuConfig {
             case "readAfterReply": return readAfterReply;
             case "useScheduledMessages": return useScheduledMessages;
             case "sendOfflineAfterOnline": return sendOfflineAfterOnline;
+            case "typingInGroups": return typingInGroups;
+            case "ghostScheduleEnabled": return ghostScheduleEnabled;
             default: throw new IllegalArgumentException(key);
         }
     }
@@ -209,6 +227,28 @@ public final class AyuConfig {
         load();
         savedLimitGb = Math.max(0, gb);
         prefs().edit().putInt("savedLimitGb", savedLimitGb).apply();
+    }
+
+    public static void setScheduleDelaySec(int seconds) {
+        load();
+        scheduleDelaySec = com.radolyn.ayugram.utils.AyuGhostPlan.clampDelay(seconds);
+        prefs().edit().putInt("scheduleDelaySec", scheduleDelaySec).apply();
+    }
+
+    public static void setGhostWindow(int fromMinute, int toMinute) {
+        load();
+        ghostFromMinute = fromMinute;
+        ghostToMinute = toMinute;
+        prefs().edit().putInt("ghostFromMinute", fromMinute).putInt("ghostToMinute", toMinute).apply();
+    }
+
+    /** One-time notes (the ghost delay, peek online), keyed by name. */
+    public static boolean noteShown(String key) {
+        return prefs().getBoolean("note_" + key, false);
+    }
+
+    public static void markNoteShown(String key) {
+        prefs().edit().putBoolean("note_" + key, true).apply();
     }
 
     public static void setRetentionDays(int days) {

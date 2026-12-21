@@ -82,9 +82,7 @@ public class AyuSettingsActivity extends BaseFragment {
 
         header(context, content, R.string.AyuGhostHeader);
         ghostCell = check(context, content, LocaleController.getString(R.string.AyuGhostMode), AyuConfig.isGhostModeActive(), true);
-        ghostCell.setOnClickListener(v -> {
-            final boolean on = !AyuConfig.isGhostModeActive();
-            AyuConfig.setGhostMode(on);
+        ghostCell.setOnClickListener(v -> AyuGhostToggle.toggle(this, on -> {
             ghostCell.setChecked(on);
             for (TextCheckCell cell : ghostDetails) {
                 cell.setChecked(!on);
@@ -92,13 +90,14 @@ public class AyuSettingsActivity extends BaseFragment {
             for (TextCheckCell cell : ghostFollowers) {
                 cell.setChecked(on);
             }
-        });
+        }));
         ghostDetail(context, content, R.string.AyuSendRead, "sendReadPackets", AyuConfig.sendReadPackets, true);
         ghostDetail(context, content, R.string.AyuSendOnline, "sendOnlinePackets", AyuConfig.sendOnlinePackets, true);
         ghostDetail(context, content, R.string.AyuSendTyping, "sendUploadProgress", AyuConfig.sendUploadProgress, true);
         ghostDetail(context, content, R.string.AyuSendStoryViews, "sendStoryViews", AyuConfig.sendStoryViews, true);
         ghostFollowers.add(toggleCell(context, content, R.string.AyuUseScheduled, "useScheduledMessages", AyuConfig.useScheduledMessages, true));
         ghostFollowers.add(toggleCell(context, content, R.string.AyuOfflineAfterOnline, "sendOfflineAfterOnline", AyuConfig.sendOfflineAfterOnline, true));
+        ghostExtras(context, content);
         toggle(context, content, R.string.AyuReadAfterReply, "readAfterReply", AyuConfig.readAfterReply, true);
         final org.telegram.ui.Cells.TextSettingsCell presence = new org.telegram.ui.Cells.TextSettingsCell(context);
         presence.setBackground(Theme.getSelectorDrawable(true));
@@ -242,6 +241,12 @@ public class AyuSettingsActivity extends BaseFragment {
                         ? R.string.NeiroKeysOwn : R.string.NeiroKeysBuiltIn), true);
         keys.setOnClickListener(v -> presentFragment(new NeiroApiKeysActivity(false)));
         parent.addView(keys, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        final org.telegram.ui.Cells.TextSettingsCell health = new org.telegram.ui.Cells.TextSettingsCell(context);
+        health.setBackground(Theme.getSelectorDrawable(true));
+        health.setText(LocaleController.getString(R.string.NeiroHealthTitle), true);
+        health.setOnClickListener(v -> AyuHealthCheck.run(this));
+        parent.addView(health, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         crashCell = new org.telegram.ui.Cells.TextSettingsCell(context);
         crashCell.setBackground(Theme.getSelectorDrawable(true));
@@ -645,6 +650,103 @@ public class AyuSettingsActivity extends BaseFragment {
             cell.setChecked(next);
             ghostCell.setChecked(AyuConfig.isGhostModeActive());
         });
+    }
+
+    /** Delay, typing in groups, the night schedule and a dry run of "peek online". */
+    private void ghostExtras(Context context, LinearLayout parent) {
+        final org.telegram.ui.Cells.TextSettingsCell delay = new org.telegram.ui.Cells.TextSettingsCell(context);
+        delay.setBackground(Theme.getSelectorDrawable(true));
+        delay.setTextAndValue(LocaleController.getString(R.string.AyuScheduleDelay),
+                LocaleController.formatString(R.string.AyuSeconds, AyuConfig.scheduleDelaySec), true);
+        delay.setOnClickListener(v -> {
+            if (getParentActivity() == null) {
+                return;
+            }
+            final int[] options = com.radolyn.ayugram.utils.AyuGhostPlan.DELAY_OPTIONS;
+            final CharSequence[] items = new CharSequence[options.length];
+            for (int i = 0; i < options.length; i++) {
+                items[i] = LocaleController.formatString(R.string.AyuSeconds, options[i]);
+            }
+            new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                    .setTitle(LocaleController.getString(R.string.AyuScheduleDelay))
+                    .setItems(items, (d, which) -> {
+                        AyuConfig.setScheduleDelaySec(options[which]);
+                        delay.setTextAndValue(LocaleController.getString(R.string.AyuScheduleDelay),
+                                LocaleController.formatString(R.string.AyuSeconds, AyuConfig.scheduleDelaySec), true);
+                    })
+                    .show();
+        });
+        parent.addView(delay, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        toggle(context, parent, R.string.AyuTypingInGroups, "typingInGroups", AyuConfig.typingInGroups, true);
+
+        final TextCheckCell schedule = check(context, parent, LocaleController.getString(R.string.AyuGhostSchedule),
+                AyuConfig.ghostScheduleEnabled, true);
+        final org.telegram.ui.Cells.TextSettingsCell window = new org.telegram.ui.Cells.TextSettingsCell(context);
+        window.setBackground(Theme.getSelectorDrawable(true));
+        window.setTextAndValue(LocaleController.getString(R.string.AyuGhostWindow), windowText(), true);
+        schedule.setOnClickListener(v -> {
+            final boolean next = !AyuConfig.ghostScheduleEnabled;
+            AyuConfig.set("ghostScheduleEnabled", next);
+            schedule.setChecked(next);
+            com.radolyn.ayugram.utils.AyuGhostSchedule.recheck();
+        });
+        window.setOnClickListener(v -> pickHour(true, () -> pickHour(false, () -> {
+            window.setTextAndValue(LocaleController.getString(R.string.AyuGhostWindow), windowText(), true);
+            com.radolyn.ayugram.utils.AyuGhostSchedule.recheck();
+        })));
+        parent.addView(window, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        final org.telegram.ui.Cells.TextSettingsCell peekTest = new org.telegram.ui.Cells.TextSettingsCell(context);
+        peekTest.setBackground(Theme.getSelectorDrawable(true));
+        peekTest.setText(LocaleController.getString(R.string.AyuPeekTest), true);
+        peekTest.setOnClickListener(v -> com.radolyn.ayugram.utils.AyuPeekOnline.selfTest(currentAccount,
+                (rules, everyone, unsupported, error) -> {
+                    if (getParentActivity() == null) {
+                        return;
+                    }
+                    final String text = error != null
+                            ? LocaleController.formatString(R.string.AyuPeekTestError, error)
+                            : unsupported != null
+                            ? LocaleController.formatString(R.string.AyuPeekTestBad, unsupported)
+                            : everyone
+                            ? LocaleController.getString(R.string.AyuPeekTestEveryone)
+                            : LocaleController.formatString(R.string.AyuPeekTestOk, rules);
+                    new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                            .setTitle(LocaleController.getString(R.string.AyuPeekTest))
+                            .setMessage(text)
+                            .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                            .show();
+                }));
+        parent.addView(peekTest, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    }
+
+    private static String windowText() {
+        return String.format(java.util.Locale.US, "%02d:%02d – %02d:%02d",
+                AyuConfig.ghostFromMinute / 60, AyuConfig.ghostFromMinute % 60,
+                AyuConfig.ghostToMinute / 60, AyuConfig.ghostToMinute % 60);
+    }
+
+    /** Picks the start (or end) hour of the night window. */
+    private void pickHour(boolean start, Runnable next) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final CharSequence[] hours = new CharSequence[24];
+        for (int h = 0; h < 24; h++) {
+            hours[h] = String.format(java.util.Locale.US, "%02d:00", h);
+        }
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                .setTitle(LocaleController.getString(start ? R.string.AyuGhostWindowFrom : R.string.AyuGhostWindowTo))
+                .setItems(hours, (d, which) -> {
+                    if (start) {
+                        AyuConfig.setGhostWindow(which * 60, AyuConfig.ghostToMinute);
+                    } else {
+                        AyuConfig.setGhostWindow(AyuConfig.ghostFromMinute, which * 60);
+                    }
+                    next.run();
+                })
+                .show();
     }
 
     private TextCheckCell toggleCell(Context context, LinearLayout parent, int textRes, String key, boolean value, boolean divider) {

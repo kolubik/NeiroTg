@@ -15654,7 +15654,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 return LocaleController.formatPmEditedDate(editDate);
             }
-            return getString(R.string.EditedMessage) + " " + LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
+            // AyuGram: a ↺ when earlier versions were kept, to be read from the message's menu.
+            final boolean history = com.radolyn.ayugram.utils.AyuRevisionsCache.has(
+                    current.currentAccount, current.getDialogId(), current.getId());
+            return getString(R.string.EditedMessage) + (history ? " ↺" : "") + " "
+                    + LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
         } else if (current.isSaved && current.messageOwner.fwd_from != null && (current.messageOwner.fwd_from.date != 0 || current.messageOwner.fwd_from.saved_date != 0)
                 // A widget keeps its time alone in Saved Messages: the pill over its corner stays short.
                 && !(MessageObject.getMedia(current.messageOwner) instanceof TLRPC.TL_messageMediaWidget)) {

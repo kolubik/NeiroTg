@@ -3844,11 +3844,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         finishFragment();
                     }
                 } else if (id == AYU_GHOST_ITEM) {
-                    final boolean on = !com.radolyn.ayugram.AyuConfig.isGhostModeActive();
-                    com.radolyn.ayugram.AyuConfig.setGhostMode(on);
-                    updateAyuGhostItem();
-                    BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info,
-                            getString(on ? R.string.AyuGhostOn : R.string.AyuGhostOff)).show();
+                    com.radolyn.ayugram.ui.AyuGhostToggle.toggle(DialogsActivity.this, on -> {
+                        updateAyuGhostItem();
+                        BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info,
+                                getString(on ? R.string.AyuGhostOn : R.string.AyuGhostOff)).show();
+                    });
                 } else if (id == 1) {
                     if (getParentActivity() == null) {
                         return;

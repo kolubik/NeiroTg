@@ -392,6 +392,18 @@ public final class AyuStore extends SQLiteOpenHelper {
         return removed;
     }
 
+    /** Ids of a chat's messages that have earlier versions kept. */
+    public synchronized List<Integer> getRevisedMessageIds(long userId, long dialogId) {
+        final List<Integer> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT DISTINCT messageId FROM " + EDITED +
+                " WHERE userId = ? AND dialogId = ?", args(userId, dialogId))) {
+            while (c.moveToNext()) {
+                out.add(c.getInt(0));
+            }
+        }
+        return out;
+    }
+
     /** Earlier versions whose text matches, newest first: the edited half of the global search. */
     public synchronized List<EditedMessage> searchEdited(long userId, String query, int limit) {
         final List<EditedMessage> out = new ArrayList<>();

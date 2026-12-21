@@ -48,6 +48,7 @@ public class AyuPresenceActivity extends BaseFragment {
 
     private static final int CHECK_ITEM = 1;
     private static final int CLEAR_ITEM = 2;
+    private static final int EXPORT_ITEM = 3;
     private static final int LIMIT = 1000;
 
     private final List<Object> rows = new ArrayList<>();
@@ -69,11 +70,14 @@ public class AyuPresenceActivity extends BaseFragment {
                     checkNow();
                 } else if (id == CLEAR_ITEM) {
                     askToClear();
+                } else if (id == EXPORT_ITEM) {
+                    export();
                 }
             }
         });
         final ActionBarMenu menu = actionBar.createMenu();
         menu.addItem(CHECK_ITEM, R.drawable.msg_retry);
+        menu.addItem(EXPORT_ITEM, R.drawable.msg_share);
         menu.addItem(CLEAR_ITEM, R.drawable.msg_delete);
 
         final FrameLayout root = new FrameLayout(context);
@@ -157,6 +161,36 @@ public class AyuPresenceActivity extends BaseFragment {
             BulletinFactory.of(this).createSimpleBulletin(R.raw.info, describeStatus(self.status)).show();
             AndroidUtilities.runOnUIThread(this::load, 400);
         }));
+    }
+
+    /** The whole history as a plain text file, offered to other apps. */
+    private void export() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final android.app.Activity activity = getParentActivity();
+        final long userId = UserConfig.getInstance(currentAccount).getClientUserId();
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                final List<AyuPresencePlan.Entry> entries = AyuStore.get().getPresence(userId, 100_000);
+                final java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US);
+                final StringBuilder text = new StringBuilder();
+                text.append(LocaleController.getString(R.string.AyuPresenceTitle)).append("\n\n");
+                for (int i = entries.size() - 1; i >= 0; i--) {
+                    final AyuPresencePlan.Entry entry = entries.get(i);
+                    text.append(format.format(new java.util.Date(entry.timeMs))).append("  ").append(describe(entry)).append('\n');
+                }
+                final java.io.File file = new java.io.File(com.radolyn.ayugram.utils.AyuFiles.exportDir(activity),
+                        "my-online-" + new java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.US).format(new java.util.Date()) + ".txt");
+                try (java.io.Writer out = new java.io.OutputStreamWriter(new java.io.FileOutputStream(file), java.nio.charset.StandardCharsets.UTF_8)) {
+                    out.write(text.toString());
+                }
+                AndroidUtilities.runOnUIThread(() -> com.radolyn.ayugram.utils.AyuFiles.share(activity, file, "text/plain",
+                        LocaleController.getString(R.string.AyuPresenceTitle)));
+            } catch (Exception e) {
+                FileLog.e("AyuGram: presence export", e);
+            }
+        });
     }
 
     private void askToClear() {

@@ -742,6 +742,20 @@ public class AyuSavedActivity extends BaseFragment {
                     m.text, hasFile ? file : null, m.mimeType,
                     AyuMessageUtils.mediaKind(m) == AyuMessageUtils.MEDIA_PHOTO));
         }
+        if (hasText && m.dialogId != 0) {
+            labels.add(LocaleController.getString(R.string.AyuResendText));
+            actions.add(() -> new AlertDialog.Builder(getParentActivity())
+                    .setTitle(chatTitle(m.dialogId))
+                    .setMessage(LocaleController.getString(R.string.AyuResendTextInfo))
+                    .setPositiveButton(LocaleController.getString(R.string.Send), (d, w) -> {
+                        getSendMessagesHelper().sendMessage(
+                                org.telegram.messenger.SendMessagesHelper.SendMessageParams.of(m.text, m.dialogId));
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.forward,
+                                LocaleController.getString(R.string.AyuResendTextDone)).show();
+                    })
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                    .show());
+        }
         if (deleted && m instanceof DeletedMessage) {
             labels.add(LocaleController.getString(R.string.AyuForgetMessage));
             actions.add(() -> askToForgetMessage((DeletedMessage) m));
@@ -1073,6 +1087,29 @@ public class AyuSavedActivity extends BaseFragment {
         }
     }
 
+    /** The text with every match of the search marked, so a long message shows where it hit. */
+    private static CharSequence highlight(String text, String query, boolean out) {
+        if (TextUtils.isEmpty(query) || TextUtils.isEmpty(text)) {
+            return text;
+        }
+        final String needle = query.trim().toLowerCase(java.util.Locale.ROOT);
+        if (needle.isEmpty()) {
+            return text;
+        }
+        final android.text.SpannableString marked = new android.text.SpannableString(text);
+        final String haystack = text.toLowerCase(java.util.Locale.ROOT);
+        final int color = (Theme.getColor(out ? Theme.key_chat_outForwardedNameText : Theme.key_chat_inForwardedNameText)
+                & 0x00ffffff) | 0x55000000;
+        int from = 0;
+        int at;
+        while ((at = haystack.indexOf(needle, from)) >= 0) {
+            marked.setSpan(new android.text.style.BackgroundColorSpan(color), at, at + needle.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            from = at + needle.length();
+        }
+        return marked;
+    }
+
     private static String time(int unixSeconds) {
         return LocaleController.getInstance().getFormatterDay().format(unixSeconds * 1000L);
     }
@@ -1339,7 +1376,7 @@ public class AyuSavedActivity extends BaseFragment {
             final boolean hasText = !TextUtils.isEmpty(m.text);
             text.setVisibility(hasText ? VISIBLE : GONE);
             if (hasText) {
-                text.setText(m.text);
+                text.setText(highlight(m.text, query, out));
                 text.setTextColor(textColor);
             }
 

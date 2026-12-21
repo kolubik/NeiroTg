@@ -22416,6 +22416,8 @@ public class ChatActivity extends BaseFragment implements
         if (!chatWasReset && (load_type == 2 || load_type == 1) && messArr.isEmpty() && !isCache) {
             forwardEndReached[0] = true;
         }
+        // AyuGram: which messages here have earlier versions kept (the ↺ by "edited").
+        com.radolyn.ayugram.utils.AyuRevisionsCache.load(currentAccount, dialog_id);
         // AyuGram: put kept deleted messages back between the ones this batch brought.
         if (chatMode == MODE_DEFAULT && loadIndex == 0 && currentEncryptedChat == null && !isThreadChat()) {
             int[] range = com.radolyn.ayugram.history.AyuHistoryHook.rangeFor(messArr, messages, getMessagesController().getDialog(dialog_id), load_type, isEnd, isCache);
